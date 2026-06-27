@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Giám Sát Cảm Biến Tractor</title>
+    <!-- Nhúng font Outfit hiện đại -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Nhúng thư viện Chart.js vẽ đồ thị -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --panel-border: rgba(255, 255, 255, 0.08);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-cyan: #06b6d4;
+            --accent-purple: #a855f7;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --glow-cyan: rgba(6, 182, 212, 0.4);
+            --glow-purple: rgba(168, 85, 247, 0.4);
+            --glow-green: rgba(16, 185, 129, 0.4);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem 1rem;
+            overflow-x: hidden;
+        }
+
+        header {
+            width: 100%;
+            max-width: 1200px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2.5rem;
+            padding: 0 1rem;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 42px;
+            height: 42px;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1.5rem;
+            color: #ffffff;
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.3);
+        }
+
+        .title-group h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            background: linear-gradient(to right, #ffffff, #cbd5e1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .title-group p {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--panel-border);
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            backdrop-filter: blur(8px);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--accent-red);
+            box-shadow: 0 0 10px var(--accent-red);
+            transition: all 0.3s ease;
+        }
+
+        .status-dot.connected {
+            background-color: var(--accent-green);
+            box-shadow: 0 0 10px var(--accent-green);
+        }
+
+        .dashboard-grid {
+            width: 100%;
+            max-width: 1200px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 2rem;
+            padding: 0 1rem;
+        }
+
+        .card {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 24px;
+            padding: 2rem;
+            backdrop-filter: blur(16px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: transparent;
+        }
+
+        .card.rotary-card::before {
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+        }
+
+        .card.linear-card::before {
+            background: linear-gradient(90deg, var(--accent-purple), var(--accent-green));
+        }
+
+        .card.motor-card::before {
+            background: linear-gradient(90deg, var(--accent-red), #f97316);
+        }
+
+        .card-header {
+            margin-bottom: 1.5rem;
+            position: relative;
+            z-index: 2;
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .card-subtitle {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+        }
+
+        /* Rotary Gauge Styles (WDD35D) */
+        .gauge-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-grow: 1;
+            padding: 1.5rem 0;
+        }
+
+        .gauge-svg-wrap {
+            position: relative;
+            width: 250px;
+            height: 250px;
+        }
+
+        .gauge-svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .gauge-bg {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.05);
+            stroke-width: 14;
+        }
+
+        .gauge-fill {
+            fill: none;
+            stroke: url(#cyan-purple-grad);
+            stroke-width: 14;
+            stroke-linecap: round;
+            stroke-dasharray: 691; /* 2 * PI * 110 (radius) */
+            stroke-dashoffset: 691;
+            transition: stroke-dashoffset 0.1s ease-out;
+        }
+
+        .gauge-pointer {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 4px;
+            height: 95px;
+            background: linear-gradient(to top, transparent 30%, var(--accent-cyan) 100%);
+            border-radius: 4px;
+            transform-origin: 50% 100%;
+            transform: translate(-50%, -100%) rotate(0deg);
+            box-shadow: 0 0 12px var(--accent-cyan);
+            transition: transform 0.1s ease-out;
+        }
+
+        .gauge-center-node {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            background: #1e1b4b;
+            border: 4px solid var(--accent-cyan);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
+            z-index: 3;
+        }
+
+        .gauge-value-display {
+            position: absolute;
+            top: 60%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 2;
+        }
+
+        .gauge-value {
+            font-size: 2.25rem;
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1;
+            text-shadow: 0 0 15px rgba(6, 182, 212, 0.3);
+        }
+
+        .gauge-unit {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+            margin-top: 0.25rem;
+        }
+
+        .raw-data-badge {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 0.35rem 0.75rem;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-family: monospace;
+            color: var(--accent-cyan);
+            margin-top: 1rem;
+        }
+
+        /* Linear Gauge Styles */
+        .linear-container {
+            display: flex;
+            flex-direction: column;
+            gap: 2.5rem;
+            justify-content: center;
+            flex-grow: 1;
+        }
+
+        .linear-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .linear-label-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .linear-name {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+        .linear-value-group {
+            display: flex;
+            align-items: baseline;
+            gap: 0.25rem;
+        }
+
+        .linear-val-percent {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent-green);
+            text-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+        }
+
+        .linear-val-percent.ch2 {
+            color: var(--accent-purple);
+            text-shadow: 0 0 10px rgba(168, 85, 247, 0.2);
+        }
+
+        .linear-val-raw {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-family: monospace;
+        }
+
+        .track-bg {
+            height: 24px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .track-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 11px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            transition: width 0.1s ease-out;
+        }
+
+        .track-fill.ch1 {
+            background: linear-gradient(90deg, #10b981, #059669);
+            box-shadow: 0 0 10px var(--glow-green);
+        }
+
+        .track-fill.ch2 {
+            background: linear-gradient(90deg, #a855f7, #7c3aed);
+            box-shadow: 0 0 10px var(--glow-purple);
+        }
+
+        .ruler-marks {
+            display: flex;
+            justify-content: space-between;
+            padding: 0 0.25rem;
+            margin-top: 0.25rem;
+        }
+
+        .ruler-mark {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        footer {
+            margin-top: 4rem;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
+        .connect-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--panel-border);
+            color: var(--text-primary);
+            padding: 0.5rem 1.25rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            backdrop-filter: blur(8px);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .connect-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(6, 182, 212, 0.5);
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .connect-btn.connected {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.2) 100%);
+            border-color: var(--accent-green);
+            color: #ffffff;
+            box-shadow: 0 0 15px var(--glow-green);
+        }
+        
+        .connect-btn.connecting {
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.2) 0%, rgba(168, 85, 247, 0.2) 100%);
+            border-color: var(--accent-cyan);
+            color: #ffffff;
+            animation: pulse-border 1.5s infinite;
+        }
+
+        @keyframes pulse-border {
+            0% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(6, 182, 212, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0); }
+        }
+
+        .record-btn:not(:disabled):hover {
+            border-color: var(--accent-red);
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);
+            background: rgba(239, 68, 68, 0.05);
+        }
+
+        .record-btn.recording {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(185, 28, 28, 0.2) 100%);
+            border-color: var(--accent-red);
+            color: #ffffff;
+            animation: pulse-red-border 1.5s infinite;
+        }
+
+        @keyframes pulse-red-border {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        /* Motor Control Slider Styles */
+        .motor-ctrl-panel {
+            margin-top: 1.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            width: 100%;
+        }
+
+        .ctrl-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .ctrl-label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .ctrl-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--accent-red);
+            text-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+            transition: all 0.2s ease;
+        }
+
+        .slider-wrapper {
+            position: relative;
+            width: 100%;
+        }
+
+        /* Custom Range Slider */
+        #motor-ctrl-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            outline: none;
+            transition: background 0.3s ease;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        #motor-ctrl-slider:not(:disabled) {
+            background: rgba(255, 255, 255, 0.1);
+            cursor: pointer;
+            opacity: 1;
+        }
+
+        /* Webkit browser slider thumb */
+        #motor-ctrl-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-red) 0%, #f97316 100%);
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        #motor-ctrl-slider:not(:disabled)::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.9);
+        }
+
+        #motor-ctrl-slider:not(:disabled)::-webkit-slider-thumb:active {
+            transform: scale(1.1);
+        }
+
+        /* Firefox browser slider thumb */
+        #motor-ctrl-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border: none;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-red) 0%, #f97316 100%);
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        #motor-ctrl-slider:not(:disabled)::-moz-range-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.9);
+        }
+
+        .ctrl-footer {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        /* Direction Segmented Control Buttons */
+        .dir-btn {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--panel-border);
+            color: var(--text-secondary);
+            padding: 0.35rem 0.75rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: not-allowed;
+            transition: all 0.2s ease;
+            opacity: 0.5;
+        }
+
+        .dir-btn:not(:disabled) {
+            cursor: pointer;
+            opacity: 1;
+        }
+
+        .dir-btn.active {
+            background: linear-gradient(135deg, var(--accent-red) 0%, #f97316 100%);
+            color: #ffffff;
+            border-color: transparent;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.4);
+        }
+
+        /* Limit Switch Indicators */
+        .limit-indicator {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.25rem 0.5rem;
+            border-radius: 6px;
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+        }
+
+        .limit-indicator.active {
+            background: rgba(239, 68, 68, 0.15);
+            border-color: var(--accent-red);
+            color: #fca5a5;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.4);
+        }
+
+        /* Chart Card Gradient line */
+        .card.chart-card::before {
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple), var(--accent-red));
+        }
+
+        /* Calibration Button Styles */
+        .calib-btn {
+            background: rgba(6, 182, 212, 0.1);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            color: var(--accent-cyan);
+            padding: 0.35rem 0.75rem;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .calib-btn:hover {
+            background: rgba(6, 182, 212, 0.2);
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 8px rgba(6, 182, 212, 0.3);
+        }
+
+        .calib-btn.ch3 {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: var(--accent-red);
+        }
+
+        .calib-btn.ch3:hover {
+            background: rgba(239, 68, 68, 0.2);
+            border-color: var(--accent-red);
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.3);
+        }
+
+        .calib-btn.reset {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-secondary);
+        }
+
+        .calib-btn.reset:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--text-primary);
+            color: var(--text-primary);
+        }
+
+        .calib-btn-small {
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: var(--accent-green);
+            padding: 0.2rem 0.5rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .calib-btn-small:hover {
+            background: rgba(16, 185, 129, 0.2);
+            border-color: var(--accent-green);
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.3);
+        }
+
+        .calib-btn-small.ch2 {
+            background: rgba(168, 85, 247, 0.1);
+            border: 1px solid rgba(168, 85, 247, 0.3);
+            color: var(--accent-purple);
+        }
+
+        .calib-btn-small.ch2:hover {
+            background: rgba(168, 85, 247, 0.2);
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 8px rgba(168, 85, 247, 0.3);
+        }
+
+        .calib-btn-small.reset {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-secondary);
+        }
+
+        .calib-btn-small.reset:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--text-primary);
+            color: var(--text-primary);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-area">
+            <div class="logo-icon">T</div>
+            <div class="title-group">
+                <h1>Tractor Monitor</h1>
+                <p>Thu thập dữ liệu cảm biến chính xác cao</p>
+            </div>
+        </div>
+        <div class="connection-group" style="display: flex; gap: 1rem; align-items: center;">
+            <button id="btn-serial" class="connect-btn" onclick="toggleSerial()">
+                <span class="btn-icon">🔌</span>
+                <span id="serial-btn-text">Kết nối cổng COM</span>
+            </button>
+            <button id="btn-record" class="connect-btn record-btn" onclick="toggleRecord()" disabled style="opacity: 0.5; cursor: not-allowed;">
+                <span class="btn-icon">⏺️</span>
+                <span id="record-btn-text">Ghi dữ liệu</span>
+            </button>
+            <div id="error-badge" style="display: none; align-items: center; gap: 0.35rem; padding: 0.5rem 1.25rem; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 50px; font-size: 0.85rem; font-weight: 600; color: #fca5a5; backdrop-filter: blur(8px);">
+                <span style="color: var(--accent-red); font-size: 1rem;">⚠️</span>
+                <span>Lỗi gói tin: </span>
+                <span id="val-error-count">0</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="dashboard-grid">
+        <!-- Cảm biến quay WDD35D (Kênh 0) -->
+        <section class="card rotary-card">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent-cyan)"><circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.9 2.9"/><circle cx="12" cy="12" r="1"/></svg>
+                    Cảm Biến Góc Tay Nâng WDD35D
+                </h2>
+                <p class="card-subtitle">Góc quay tay nâng hạ thiết bị (Kênh AIN0)</p>
+            </div>
+
+            <div class="gauge-container">
+                <div class="gauge-svg-wrap">
+                    <svg class="gauge-svg" viewBox="0 0 240 240">
+                        <defs>
+                            <!-- Định nghĩa màu gradient cho Gauge -->
+                            <linearGradient id="cyan-purple-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="var(--accent-cyan)" />
+                                <stop offset="100%" stop-color="var(--accent-purple)" />
+                            </linearGradient>
+                        </defs>
+                        <!-- Vòng tròn nền -->
+                        <circle class="gauge-bg" cx="120" cy="120" r="110" />
+                        <!-- Vòng tròn tiến độ -->
+                        <circle id="gauge-fill-ring" class="gauge-fill" cx="120" cy="120" r="110" />
+                    </svg>
+                    <!-- Kim chỉ thị quay -->
+                    <div id="gauge-pointer" class="gauge-pointer"></div>
+                    <!-- Khớp tâm -->
+                    <div class="gauge-center-node"></div>
+
+                    <!-- Màn hình số hiển thị góc -->
+                    <div class="gauge-value-display">
+                        <div id="val-angle" class="gauge-value">0.0°</div>
+                        <div class="gauge-unit">ĐỘ (DEGREE)</div>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 0.5rem; margin-top: 1rem; align-items: center;">
+                    <div id="raw-ch0" class="raw-data-badge" style="margin-top: 0;">Raw ADC: 0</div>
+                    <button class="calib-btn" onclick="setZero(0)" title="Đặt vị trí hiện tại làm mốc 0">Set 0</button>
+                    <button class="calib-btn reset" id="btn-reset-0" onclick="resetZero(0)" style="display: none;" title="Xóa mốc 0">Reset</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2 Biến trở Linear (Kênh 1 & Kênh 2) -->
+        <section class="card linear-card">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent-purple)"><path d="m3 3 18 18"/><path d="M21 3h-6"/><path d="M21 3v6"/><path d="M3 21h6"/><path d="M3 21v-6"/></svg>
+                    Cảm Biến Tuyến Tính (Linear)
+                </h2>
+                <p class="card-subtitle">Vị trí tấm chắn bùn sau (Tailboard) & Độ sâu cày xới</p>
+            </div>
+
+            <div class="linear-container">
+                <!-- Biến trở Linear 1 (AIN1) -->
+                <div class="linear-item">
+                    <div class="linear-label-row">
+                        <span class="linear-name">Tấm Chắn Bùn Sau (Tailboard - Linear 1)</span>
+                        <div class="linear-value-group">
+                            <span id="val-ch1-percent" class="linear-val-percent">0.0%</span>
+                            <span id="raw-ch1" class="linear-val-raw">(Raw: 0)</span>
+                        </div>
+                    </div>
+                    <div class="track-bg">
+                        <div id="fill-ch1" class="track-fill ch1"></div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.25rem;">
+                        <div class="ruler-marks" style="flex-grow: 1; margin-top: 0;">
+                            <span class="ruler-mark">0% (Đóng)</span>
+                            <span class="ruler-mark">25%</span>
+                            <span class="ruler-mark">50%</span>
+                            <span class="ruler-mark">75%</span>
+                            <span class="ruler-mark">100% (Mở rộng)</span>
+                        </div>
+                        <div style="display: flex; gap: 0.35rem; margin-left: 1rem;">
+                            <button class="calib-btn-small" onclick="setZero(1)" title="Đặt vị trí hiện tại làm mốc 0">Set 0</button>
+                            <button class="calib-btn-small reset" id="btn-reset-1" onclick="resetZero(1)" style="display: none;" title="Xóa mốc 0">Reset</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Biến trở Linear 2 (AIN2) -->
+                <div class="linear-item">
+                    <div class="linear-label-row">
+                        <span class="linear-name">Độ Sâu Cày Xới (Depth - Linear 2)</span>
+                        <div class="linear-value-group">
+                            <span id="val-ch2-percent" class="linear-val-percent ch2">0.0%</span>
+                            <span id="raw-ch2" class="linear-val-raw">(Raw: 0)</span>
+                        </div>
+                    </div>
+                    <div class="track-bg">
+                        <div id="fill-ch2" class="track-fill ch2"></div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.25rem;">
+                        <div class="ruler-marks" style="flex-grow: 1; margin-top: 0;">
+                            <span class="ruler-mark">0% (Nâng cao)</span>
+                            <span class="ruler-mark">25%</span>
+                            <span class="ruler-mark">50%</span>
+                            <span class="ruler-mark">75%</span>
+                            <span class="ruler-mark">100% (Hạ sâu)</span>
+                        </div>
+                        <div style="display: flex; gap: 0.35rem; margin-left: 1rem;">
+                            <button class="calib-btn-small ch2" onclick="setZero(2)" title="Đặt vị trí hiện tại làm mốc 0">Set 0</button>
+                            <button class="calib-btn-small reset" id="btn-reset-2" onclick="resetZero(2)" style="display: none;" title="Xóa mốc 0">Reset</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Cảm biến vận tốc động cơ (Kênh 3) -->
+        <section class="card motor-card">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent-red)"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+                    Vận Tốc Động Cơ (RPM)
+                </h2>
+                <p class="card-subtitle">Đo vận tốc quay trục động cơ (Kênh AIN3 - Ref 5V)</p>
+            </div>
+
+            <div class="gauge-container">
+                <div class="gauge-svg-wrap">
+                    <svg class="gauge-svg" viewBox="0 0 240 240">
+                        <defs>
+                            <linearGradient id="red-orange-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="var(--accent-red)" />
+                                <stop offset="100%" stop-color="#f97316" />
+                            </linearGradient>
+                        </defs>
+                        <!-- Vòng tròn nền -->
+                        <circle class="gauge-bg" cx="120" cy="120" r="110" />
+                        <!-- Vòng tròn tiến độ -->
+                        <circle id="motor-fill-ring" class="gauge-fill" style="stroke: url(#red-orange-grad);" cx="120" cy="120" r="110" />
+                    </svg>
+                    <!-- Kim chỉ thị quay -->
+                    <div id="motor-pointer" class="gauge-pointer" style="background: linear-gradient(to top, transparent 30%, var(--accent-red) 100%); box-shadow: 0 0 12px var(--accent-red);"></div>
+                    <!-- Khớp tâm -->
+                    <div class="gauge-center-node" style="border-color: var(--accent-red); box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);"></div>
+
+                    <!-- Màn hình số hiển thị tốc độ -->
+                    <div class="gauge-value-display">
+                        <div id="val-motor-rpm" class="gauge-value" style="text-shadow: 0 0 15px rgba(239, 68, 68, 0.3);">0 RPM</div>
+                        <div class="gauge-unit" id="val-motor-voltage">0.00 V</div>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 0.5rem; margin-top: 1rem; align-items: center;">
+                    <div id="raw-ch3" class="raw-data-badge" style="color: var(--accent-red); margin-top: 0;">Raw ADC: 0</div>
+                    <button class="calib-btn ch3" onclick="setZero(3)" title="Đặt tốc độ hiện tại làm mốc 0">Set 0</button>
+                    <button class="calib-btn reset ch3" id="btn-reset-3" onclick="resetZero(3)" style="display: none;" title="Xóa mốc 0">Reset</button>
+                </div>
+            </div>
+
+            <!-- THANH ĐIỀU KHIỂN ĐỘNG CƠ (PWM) -->
+            <div class="motor-ctrl-panel">
+                <div class="ctrl-header">
+                    <span class="ctrl-label">Điều Khiển Tốc Độ Động Cơ</span>
+                    <span id="motor-ctrl-val" class="ctrl-value">0% (Dừng)</span>
+                </div>
+                <div class="slider-wrapper">
+                    <input type="range" id="motor-ctrl-slider" min="0" max="255" value="0" disabled>
+                </div>
+                <div class="ctrl-footer">
+                    <span>0 (Tắt)</span>
+                    <span style="font-family: monospace; font-size: 0.85rem; color: var(--accent-red); font-weight: 600;">PWM: 0</span>
+                    <span>255 (Tối đa)</span>
+                </div>
+            </div>
+
+            <!-- HƯỚNG QUAY & GIỚI HẠN HÀNH TRÌNH -->
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed rgba(255,255,255,0.08);">
+                <!-- Hướng quay (Segmented Control) -->
+                <div style="display: flex; flex-direction: column; gap: 0.35rem;">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Chiều Quay:</span>
+                    <div style="display: flex; background: rgba(0,0,0,0.2); border: 1px solid var(--panel-border); border-radius: 8px; padding: 0.2rem; gap: 0.2rem;">
+                        <button id="btn-dir-fwd" class="dir-btn active" onclick="setDirection(1)" disabled>Tiến (Up)</button>
+                        <button id="btn-dir-rev" class="dir-btn" onclick="setDirection(0)" disabled>Lùi (Down)</button>
+                    </div>
+                </div>
+                <!-- Công tắc hành trình -->
+                <div style="display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-end;">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Công Tắc Giới Hạn:</span>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <div id="limit-fwd-indicator" class="limit-indicator" title="Giới hạn Tiến (Up)">Fwd</div>
+                        <div id="limit-rev-indicator" class="limit-indicator" title="Giới hạn Lùi (Down)">Rev</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- ĐỒ THỊ THỜI GIAN THỰC -->
+        <section class="card chart-card" style="grid-column: 1 / -1; min-height: 420px; position: relative;">
+            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; width: 100%; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 class="card-title">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent-cyan); margin-right: 0.25rem;"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                        Đồ Thị Thời Gian Thực (10Hz Graph Stream)
+                    </h2>
+                    <p class="card-subtitle">Diễn biến dữ liệu đo đạc trực quan theo chuỗi thời gian</p>
+                </div>
+                <div class="chart-controls" style="display: flex; gap: 0.5rem; align-items: center; background: rgba(0,0,0,0.25); padding: 0.4rem 0.8rem; border-radius: 12px; border: 1px solid var(--panel-border);">
+                    <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 500;">Xem kênh:</span>
+                    <select id="chart-channel-select" style="background: rgba(15, 23, 42, 0.85); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.35rem 0.75rem; border-radius: 8px; font-size: 0.85rem; outline: none; cursor: pointer; font-weight: 600;">
+                        <option value="all">Tất cả cảm biến (Tỉ lệ 0-100%)</option>
+                        <option value="ch0">Góc Tay Nâng CH0 (0-360°)</option>
+                        <option value="ch1_ch2">Tấm Chắn & Độ Sâu CH1/CH2 (0-100%)</option>
+                        <option value="ch3">Vòng Tua Động Cơ CH3 (0-60k RPM)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="chart-container" style="position: relative; width: 100%; height: 320px; margin-top: 1rem;">
+                <canvas id="realtime-chart"></canvas>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>Phần cứng: ESP32 + ProtoCentral ADS1220 24-bit ADC</p>
+        <p style="margin-top: 0.25rem; font-size: 0.75rem; color: rgba(255,255,255,0.2);">© 2026 Developed for Tractor Control System</p>
+    </footer>
+
+    <script>
+        // Element các kênh
+        const valAngle = document.getElementById('val-angle');
+        const rawCh0 = document.getElementById('raw-ch0');
+        const gaugeFillRing = document.getElementById('gauge-fill-ring');
+        const gaugePointer = document.getElementById('gauge-pointer');
+
+        const valCh1Percent = document.getElementById('val-ch1-percent');
+        const rawCh1 = document.getElementById('raw-ch1');
+        const fillCh1 = document.getElementById('fill-ch1');
+
+        const valCh2Percent = document.getElementById('val-ch2-percent');
+        const rawCh2 = document.getElementById('raw-ch2');
+        const fillCh2 = document.getElementById('fill-ch2');
+
+        const valMotorRpm = document.getElementById('val-motor-rpm');
+        const valMotorVoltage = document.getElementById('val-motor-voltage');
+        const rawCh3 = document.getElementById('raw-ch3');
+        const motorFillRing = document.getElementById('motor-fill-ring');
+        const motorPointer = document.getElementById('motor-pointer');
+        const motorCtrlSlider = document.getElementById('motor-ctrl-slider');
+        const motorCtrlVal = document.getElementById('motor-ctrl-val');
+
+        // Chu vi vòng tròn Gauge: 2 * PI * r = 2 * 3.14159 * 110 ≈ 691.15
+        const GAUGE_CIRCUMFERENCE = 691.15;
+
+        function updateUI(data, updateChart = false) {
+            try {
+                // 1. Cập nhật Kênh 0 (WDD35D - Biến trở quay)
+                const raw0 = data.ch0.raw;
+                const angle = data.ch0.val;
+                valAngle.innerText = `${angle.toFixed(1)}°`;
+                rawCh0.innerText = `Raw ADC: ${raw0}`;
+                
+                // Cập nhật góc quay kim chỉ
+                gaugePointer.style.transform = `translate(-50%, -100%) rotate(${angle}deg)`;
+                
+                // Cập nhật độ rộng viền sáng tròn (dashoffset)
+                const offset = GAUGE_CIRCUMFERENCE - (angle / 360) * GAUGE_CIRCUMFERENCE;
+                gaugeFillRing.style.strokeDashoffset = offset;
+
+                // 2. Cập nhật Kênh 1 (Linear 1)
+                const raw1 = data.ch1.raw;
+                const percent1 = data.ch1.val;
+                valCh1Percent.innerText = `${percent1.toFixed(1)}%`;
+                rawCh1.innerText = `(Raw: ${raw1})`;
+                fillCh1.style.width = `${percent1}%`;
+
+                // 3. Cập nhật Kênh 2 (Linear 2)
+                const raw2 = data.ch2.raw;
+                const percent2 = data.ch2.val;
+                valCh2Percent.innerText = `${percent2.toFixed(1)}%`;
+                rawCh2.innerText = `(Raw: ${raw2})`;
+                fillCh2.style.width = `${percent2}%`;
+
+                // 4. Cập nhật Kênh 3 (Vận tốc động cơ)
+                const raw3 = data.ch3.raw;
+                const voltage3 = data.ch3.voltage;
+                const rpm3 = data.ch3.rpm;
+                
+                valMotorRpm.innerText = `${Math.round(rpm3).toLocaleString()} RPM`;
+                valMotorVoltage.innerText = `${voltage3.toFixed(2)} V`;
+                rawCh3.innerText = `Raw ADC: ${raw3}`;
+                
+                // RPM tối đa là 60000 RPM (quay kim từ 0 đến 360 độ)
+                const rpmAngle = (rpm3 / 60000.0) * 360.0;
+                motorPointer.style.transform = `translate(-50%, -100%) rotate(${rpmAngle}deg)`;
+                
+                const motorOffset = GAUGE_CIRCUMFERENCE - (rpm3 / 60000.0) * GAUGE_CIRCUMFERENCE;
+                motorFillRing.style.strokeDashoffset = motorOffset;
+
+                // Cập nhật trạng thái công tắc hành trình giới hạn (giao diện)
+                if (data.limitFwd) {
+                    limitFwdIndicator.classList.add('active');
+                } else {
+                    limitFwdIndicator.classList.remove('active');
+                }
+                
+                if (data.limitRev) {
+                    limitRevIndicator.classList.add('active');
+                } else {
+                    limitRevIndicator.classList.remove('active');
+                }
+
+                if (updateChart) {
+                    // Cập nhật mảng dữ liệu lịch sử cho đồ thị
+                    const now = new Date();
+                    const timeStr = now.toLocaleTimeString([], { hour12: false, second: '2-digit' }) + '.' + Math.floor(now.getMilliseconds() / 100);
+                    
+                    chartTimeLabels.push(timeStr);
+                    chartTimeLabels.shift();
+                    
+                    chartDataCh0.push(angle);
+                    chartDataCh0.shift();
+                    
+                    chartDataCh1.push(percent1);
+                    chartDataCh1.shift();
+                    
+                    chartDataCh2.push(percent2);
+                    chartDataCh2.shift();
+                    
+                    chartDataCh3.push(rpm3);
+                    chartDataCh3.shift();
+
+                    // Vẽ lại đồ thị
+                    updateChartData();
+                }
+            } catch (e) {
+                console.error('Lỗi cập nhật UI:', e);
+            }
+        }
+
+        // Web Serial API Connection
+        let serialPort = null;
+        let serialReader = null;
+        let serialWriter = null;
+        let serialKeepReading = false;
+
+        // Trạng thái chiều quay động cơ và các nút
+        let motorDirection = 1; // 1 = Fwd (Tiến), 0 = Rev (Lùi)
+        const btnDirFwd = document.getElementById('btn-dir-fwd');
+        const btnDirRev = document.getElementById('btn-dir-rev');
+        const limitFwdIndicator = document.getElementById('limit-fwd-indicator');
+        const limitRevIndicator = document.getElementById('limit-rev-indicator');
+
+        // Biến phục vụ vẽ đồ thị thời gian thực
+        const MAX_CHART_POINTS = 50; // Lưu 50 điểm (~5 giây lịch sử hiển thị)
+        let chartTimeLabels = Array(MAX_CHART_POINTS).fill('');
+        let chartDataCh0 = Array(MAX_CHART_POINTS).fill(0);
+        let chartDataCh1 = Array(MAX_CHART_POINTS).fill(0);
+        let chartDataCh2 = Array(MAX_CHART_POINTS).fill(0);
+        let chartDataCh3 = Array(MAX_CHART_POINTS).fill(0);
+        let realtimeChart = null;
+        let chartSelect = null;
+
+        // Lưu trữ giá trị raw mới nhất để set 0
+        let latestRawCh0 = 0;
+        let latestRawCh1 = 0;
+        let latestRawCh2 = 0;
+        let latestRawCh3 = 0;
+
+        // Offset giá trị 0 của các cảm biến (Đọc từ localStorage)
+        let offsetCh0 = parseInt(localStorage.getItem('offsetCh0')) || 0;
+        let offsetCh1 = parseInt(localStorage.getItem('offsetCh1')) || 0;
+        let offsetCh2 = parseInt(localStorage.getItem('offsetCh2')) || 0;
+        let offsetCh3 = parseInt(localStorage.getItem('offsetCh3')) || 0;
+        const btnSerial = document.getElementById('btn-serial');
+        const serialBtnText = document.getElementById('serial-btn-text');
+
+        // Trạng thái Ghi dữ liệu
+        let isRecording = false;
+        let recordedData = [];
+        let recordStartTime = 0;
+        const btnRecord = document.getElementById('btn-record');
+        const recordBtnText = document.getElementById('record-btn-text');
+
+        // Badge lỗi kết nối thô
+        const errorBadge = document.getElementById('error-badge');
+        const valErrorCount = document.getElementById('val-error-count');
+        let errorCount = 0;
+
+        // Kiểm tra xem trình duyệt có hỗ trợ Web Serial API không
+        if (!('serial' in navigator)) {
+            btnSerial.style.display = 'none';
+            alert('Trình duyệt của bạn không hỗ trợ Web Serial API. Vui lòng sử dụng Google Chrome hoặc Microsoft Edge.');
+            console.warn('Trình duyệt không hỗ trợ Web Serial API.');
+        }
+
+        function toggleRecord() {
+            if (isRecording) {
+                stopRecording();
+            } else {
+                startRecording();
+            }
+        }
+
+        function startRecording() {
+            if (!serialPort) return;
+            isRecording = true;
+            recordedData = [];
+            recordStartTime = Date.now();
+            btnRecord.className = 'connect-btn record-btn recording';
+            recordBtnText.innerHTML = '<span class="btn-icon">⏹️</span> Dừng (0 mẫu)';
+            console.log('Bắt đầu ghi dữ liệu...');
+        }
+
+        function stopRecording() {
+            if (!isRecording) return;
+            isRecording = false;
+            btnRecord.className = 'connect-btn record-btn';
+            recordBtnText.innerHTML = '<span class="btn-icon">⏺️</span> Ghi dữ liệu';
+            console.log(`Đã dừng ghi dữ liệu. Tổng số mẫu: ${recordedData.length}`);
+            
+            if (recordedData.length > 0) {
+                downloadCSV();
+            } else {
+                alert('Không có dữ liệu nào được ghi!');
+            }
+        }
+
+        function downloadCSV() {
+            const headers = [
+                "Timestamp", 
+                "Elapsed Time (s)", 
+                "CH0 Raw (Lifting Arm)", 
+                "Lifting Arm Angle (deg)", 
+                "CH1 Raw (Tailboard)", 
+                "Tailboard (%)", 
+                "CH2 Raw (Depth)", 
+                "Depth (%)",
+                "CH3 Raw (Motor Velocity)",
+                "Motor Voltage (V)",
+                "Motor Speed (RPM)",
+                "Limit Fwd",
+                "Limit Rev"
+            ];
+            
+            const csvRows = [headers.join(",")];
+            
+            recordedData.forEach(row => {
+                const line = [
+                    row.timestamp,
+                    row.elapsedTime.toFixed(3),
+                    row.ch0Raw,
+                    row.ch0Val,
+                    row.ch1Raw,
+                    row.ch1Val,
+                    row.ch2Raw,
+                    row.ch2Val,
+                    row.ch3Raw,
+                    row.ch3Voltage.toFixed(2),
+                    Math.round(row.ch3Rpm),
+                    row.limitFwd ? 1 : 0,
+                    row.limitRev ? 1 : 0
+                ];
+                csvRows.push(line.join(","));
+            });
+            
+            const csvString = csvRows.join("\r\n");
+            const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            
+            const link = document.createElement("a");
+            const now = new Date();
+            const dateStr = now.toISOString().slice(0, 10);
+            const timeStr = now.toTimeString().slice(0, 8).replace(/:/g, "-");
+            const filename = `tractor_sensor_log_${dateStr}_${timeStr}.csv`;
+            
+            link.setAttribute("href", url);
+            link.setAttribute("download", filename);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        async function toggleSerial() {
+            if (serialPort) {
+                await disconnectSerial();
+            } else {
+                await connectSerial();
+            }
+        }
+
+        async function connectSerial() {
+            try {
+                serialBtnText.innerText = 'Đang kết nối...';
+                btnSerial.className = 'connect-btn connecting';
+
+                // Yêu cầu người dùng chọn cổng COM
+                serialPort = await navigator.serial.requestPort();
+                await serialPort.open({ baudRate: 115200 });
+
+                serialKeepReading = true;
+                btnSerial.className = 'connect-btn connected';
+                serialBtnText.innerHTML = '<span class="btn-icon">⚡</span> Đã kết nối COM';
+
+                // Reset bộ đếm lỗi gói tin
+                errorCount = 0;
+                valErrorCount.innerText = '0';
+                errorBadge.style.display = 'none';
+
+                // Khởi tạo serial writer
+                serialWriter = serialPort.writable.getWriter();
+
+                // Kích hoạt nút Ghi dữ liệu
+                btnRecord.removeAttribute('disabled');
+                btnRecord.style.opacity = '1';
+                btnRecord.style.cursor = 'pointer';
+
+                // Kích hoạt thanh điều khiển động cơ và hướng quay
+                motorCtrlSlider.removeAttribute('disabled');
+                btnDirFwd.removeAttribute('disabled');
+                btnDirRev.removeAttribute('disabled');
+
+                // Đọc luồng dữ liệu thô (nhị phân) từ cổng COM
+                serialReader = serialPort.readable.getReader();
+
+                const PACKET_SIZE = 20;
+                let rxBuffer = new Uint8Array(PACKET_SIZE);
+                let rxIndex = 0;
+                let packetCount = 0;
+
+                while (serialKeepReading) {
+                    const { value, done } = await serialReader.read();
+                    if (done) {
+                        break;
+                    }
+                    
+                    // Duyệt qua từng byte nhận được trong mảng Uint8Array
+                    for (let i = 0; i < value.length; i++) {
+                        const byte = value[i];
+                        
+                        // Chờ Header 1 (0xAA) ở vị trí đầu tiên
+                        if (rxIndex === 0) {
+                            if (byte === 0xAA) {
+                                rxBuffer[0] = byte;
+                                rxIndex = 1;
+                            }
+                        } 
+                        // Chờ Header 2 (0x55) ở vị trí thứ hai
+                        else if (rxIndex === 1) {
+                            if (byte === 0x55) {
+                                rxBuffer[1] = byte;
+                                rxIndex = 2;
+                            } else {
+                                rxIndex = 0; // Sai Header, reset tìm lại
+                            }
+                        } 
+                        // Thu thập các byte dữ liệu tiếp theo
+                        else {
+                            rxBuffer[rxIndex] = byte;
+                            rxIndex++;
+                            
+                            // Đã thu đủ gói tin (19 bytes)
+                            if (rxIndex === PACKET_SIZE) {
+                                // Tính toán checksum của các byte trước đó
+                                let sum = 0;
+                                for (let j = 0; j < PACKET_SIZE - 1; j++) {
+                                    sum += rxBuffer[j];
+                                }
+                                sum = sum & 0xFF; // Rút gọn về 1 byte
+                                
+                                // So sánh với byte Checksum nhận được
+                                if (sum === rxBuffer[PACKET_SIZE - 1]) {
+                                    // Gói tin hợp lệ, giải mã
+                                    const dataView = new DataView(rxBuffer.buffer);
+                                    
+                                    // Đọc các giá trị int32_t (Little Endian, true)
+                                    const rawCh0 = dataView.getInt32(2, true);  // Bytes 2-5
+                                    const rawCh1 = dataView.getInt32(6, true);  // Bytes 6-9
+                                    const rawCh2 = dataView.getInt32(10, true); // Bytes 10-13
+                                    const rawCh3 = dataView.getInt32(14, true); // Bytes 14-17
+                                    const limitStatus = rxBuffer[18];           // Byte 18
+                                    
+                                    // Lưu trữ giá trị raw mới nhất phục vụ cân chỉnh
+                                    latestRawCh0 = rawCh0;
+                                    latestRawCh1 = rawCh1;
+                                    latestRawCh2 = rawCh2;
+                                    latestRawCh3 = rawCh3;
+                                    
+                                    // Áp dụng offset cân chỉnh
+                                    const rawCh0Adjusted = rawCh0 - offsetCh0;
+                                    const rawCh1Adjusted = rawCh1 - offsetCh1;
+                                    const rawCh2Adjusted = rawCh2 - offsetCh2;
+                                    const rawCh3Adjusted = rawCh3 - offsetCh3;
+
+                                    // Quy đổi giá trị vật lý đã hiệu chuẩn
+                                    const angle = (rawCh0Adjusted / 8388607.0) * 360.0;
+                                    const percent1 = (rawCh1Adjusted / 8388607.0) * 100.0;
+                                    const percent2 = (rawCh2Adjusted / 8388607.0) * 100.0;
+                                    const voltage3 = (rawCh3Adjusted / 8388607.0) * 5.0; // Tham chiếu 5V
+                                    const rpm3 = (voltage3 / 5.0) * 60000.0;     // Quy đổi tối đa 60k RPM
+                                    
+                                    const limitFwd = (limitStatus & 0x01) !== 0;
+                                    const limitRev = (limitStatus & 0x02) !== 0;
+
+                                    const parsedData = {
+                                        ch0: { raw: rawCh0, val: angle },
+                                        ch1: { raw: rawCh1, val: percent1 },
+                                        ch2: { raw: rawCh2, val: percent2 },
+                                        ch3: { raw: rawCh3, voltage: voltage3, rpm: rpm3 },
+                                        limitFwd: limitFwd,
+                                        limitRev: limitRev
+                                    };
+                                    
+                                    // 1. Lưu dữ liệu ở tần số 100Hz nếu đang ghi log
+                                    if (isRecording) {
+                                        const nowTime = Date.now();
+                                        const elapsed = (nowTime - recordStartTime) / 1000;
+                                        const nowObj = new Date(nowTime);
+                                        const timeString = nowObj.toLocaleTimeString() + '.' + String(nowObj.getMilliseconds()).padStart(3, '0');
+                                        
+                                        recordedData.push({
+                                            timestamp: timeString,
+                                            elapsedTime: elapsed,
+                                            ch0Raw: rawCh0,
+                                            ch0Val: angle,
+                                            ch1Raw: rawCh1,
+                                            ch1Val: percent1,
+                                            ch2Raw: rawCh2,
+                                            ch2Val: percent2,
+                                            ch3Raw: rawCh3,
+                                            ch3Voltage: voltage3,
+                                            ch3Rpm: rpm3,
+                                            limitFwd: limitFwd,
+                                            limitRev: limitRev
+                                        });
+                                    }
+
+                                    // 2. Cập nhật giao diện (UI) ở tần số 50Hz (mỗi 2 gói tin), đồ thị ở tần số 10Hz (mỗi 10 gói tin)
+                                    packetCount++;
+                                    const updateChart = (packetCount % 10 === 0);
+                                    if (packetCount % 2 === 0) {
+                                        updateUI(parsedData, updateChart);
+                                        
+                                        if (isRecording) {
+                                            recordBtnText.innerHTML = `<span class="btn-icon">⏹️</span> Dừng (${recordedData.length} mẫu)`;
+                                        }
+                                    }
+                                } else {
+                                    console.warn("Lỗi checksum gói tin!");
+                                    errorCount++;
+                                    valErrorCount.innerText = errorCount;
+                                    errorBadge.style.display = 'flex';
+                                }
+                                rxIndex = 0; // Reset tìm gói tin tiếp theo
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error("Lỗi kết nối Serial:", error);
+                await disconnectSerial();
+                serialBtnText.innerText = 'Lỗi kết nối COM';
+                btnSerial.className = 'connect-btn';
+                setTimeout(() => {
+                    if (!serialPort) {
+                        serialBtnText.innerText = 'Kết nối cổng COM';
+                    }
+                }, 2000);
+            }
+        }
+
+        async function disconnectSerial() {
+            if (isRecording) {
+                stopRecording();
+            }
+            serialKeepReading = false;
+            if (serialReader) {
+                try {
+                    await serialReader.cancel();
+                    serialReader.releaseLock();
+                } catch (e) {}
+                serialReader = null;
+            }
+            if (serialWriter) {
+                try {
+                    serialWriter.releaseLock();
+                } catch (e) {}
+                serialWriter = null;
+            }
+            if (serialPort) {
+                try {
+                    await serialPort.close();
+                } catch (e) {}
+                serialPort = null;
+            }
+            btnSerial.className = 'connect-btn';
+            serialBtnText.innerHTML = '<span class="btn-icon">🔌</span> Kết nối cổng COM';
+
+            // Ẩn badge lỗi khi ngắt kết nối
+            errorBadge.style.display = 'none';
+
+            // Vô hiệu hóa nút Ghi dữ liệu
+            btnRecord.setAttribute('disabled', 'true');
+            btnRecord.style.opacity = '0.5';
+            btnRecord.style.cursor = 'not-allowed';
+
+            // Vô hiệu hóa thanh điều khiển động cơ và reset
+                                            motorCtrlSlider.setAttribute('disabled', 'true');
+                                            motorCtrlSlider.value = 0;
+                                            motorCtrlVal.innerText = '0% (Dừng)';
+                                            const pwmText = motorCtrlSlider.parentElement.nextElementSibling.querySelector('span:nth-child(2)');
+                                            if (pwmText) {
+                                                pwmText.innerText = 'PWM: 0';
+                                            }
+
+                                            // Vô hiệu hóa nút hướng quay và tắt trạng thái giới hạn hành trình
+                                            btnDirFwd.setAttribute('disabled', 'true');
+                                            btnDirRev.setAttribute('disabled', 'true');
+                                            setDirection(1); // Reset hướng về mặc định (Tiến)
+                                            
+                                            limitFwdIndicator.classList.remove('active');
+                                            limitRevIndicator.classList.remove('active');
+                                        }
+
+        // Gửi dữ liệu điều khiển động cơ xuống ESP32
+        async function sendMotorSpeed(speed) {
+            if (!serialPort || !serialWriter) return;
+            try {
+                const data = new Uint8Array([0x5A, speed, motorDirection, 0xA5]);
+                await serialWriter.write(data);
+            } catch (e) {
+                console.error("Lỗi gửi lệnh điều khiển động cơ:", e);
+            }
+        }
+
+        // Thiết lập chiều quay của động cơ
+        function setDirection(dir) {
+            motorDirection = dir;
+            if (dir === 1) {
+                btnDirFwd.classList.add('active');
+                btnDirRev.classList.remove('active');
+            } else {
+                btnDirRev.classList.add('active');
+                btnDirFwd.classList.remove('active');
+            }
+            // Gửi lại tốc độ hiện tại với chiều mới tức thời
+            if (serialPort && serialWriter) {
+                sendMotorSpeed(parseInt(motorCtrlSlider.value));
+            }
+        }
+
+        let throttleTimeout = null;
+        let lastSpeedSent = -1;
+
+        function handleSliderInput(e) {
+            const rawVal = parseInt(e.target.value);
+            const percent = Math.round((rawVal / 255) * 100);
+            
+            // Cập nhật text hiển thị
+            let text = `${percent}%`;
+            if (rawVal === 0) text += " (Dừng)";
+            else if (rawVal === 255) text += " (Tối đa)";
+            motorCtrlVal.innerText = text;
+            
+            // Cập nhật text PWM trong footer
+            const pwmText = e.target.parentElement.nextElementSibling.querySelector('span:nth-child(2)');
+            if (pwmText) {
+                pwmText.innerText = `PWM: ${rawVal}`;
+            }
+
+            // Gửi qua serial (throttle 20Hz tối đa)
+            if (rawVal !== lastSpeedSent) {
+                if (!throttleTimeout) {
+                    sendMotorSpeed(rawVal);
+                    lastSpeedSent = rawVal;
+                    throttleTimeout = setTimeout(() => {
+                        throttleTimeout = null;
+                        if (parseInt(motorCtrlSlider.value) !== lastSpeedSent) {
+                            const currentVal = parseInt(motorCtrlSlider.value);
+                            sendMotorSpeed(currentVal);
+                            lastSpeedSent = currentVal;
+                        }
+                    }, 50);
+                }
+            }
+        }
+
+        // Hàm thiết lập mốc 0 cho cảm biến
+        function setZero(channel) {
+            if (channel === 0) {
+                offsetCh0 = latestRawCh0;
+                localStorage.setItem('offsetCh0', offsetCh0);
+                updateResetButtonVisibility(0);
+            } else if (channel === 1) {
+                offsetCh1 = latestRawCh1;
+                localStorage.setItem('offsetCh1', offsetCh1);
+                updateResetButtonVisibility(1);
+            } else if (channel === 2) {
+                offsetCh2 = latestRawCh2;
+                localStorage.setItem('offsetCh2', offsetCh2);
+                updateResetButtonVisibility(2);
+            } else if (channel === 3) {
+                offsetCh3 = latestRawCh3;
+                localStorage.setItem('offsetCh3', offsetCh3);
+                updateResetButtonVisibility(3);
+            }
+            console.log(`Đã lưu mốc 0 cho kênh ${channel}: Offset =`, localStorage.getItem(`offsetCh${channel}`));
+        }
+
+        // Hàm khôi phục lại mặc định (xóa mốc 0)
+        function resetZero(channel) {
+            if (channel === 0) {
+                offsetCh0 = 0;
+                localStorage.removeItem('offsetCh0');
+                updateResetButtonVisibility(0);
+            } else if (channel === 1) {
+                offsetCh1 = 0;
+                localStorage.removeItem('offsetCh1');
+                updateResetButtonVisibility(1);
+            } else if (channel === 2) {
+                offsetCh2 = 0;
+                localStorage.removeItem('offsetCh2');
+                updateResetButtonVisibility(2);
+            } else if (channel === 3) {
+                offsetCh3 = 0;
+                localStorage.removeItem('offsetCh3');
+                updateResetButtonVisibility(3);
+            }
+            console.log(`Đã xóa mốc 0 cho kênh ${channel}`);
+        }
+
+        // Cập nhật ẩn/hiện nút Reset nếu có offset khác 0
+        function updateResetButtonVisibility(channel) {
+            const btn = document.getElementById(`btn-reset-${channel}`);
+            if (btn) {
+                const offset = (channel === 0) ? offsetCh0 :
+                               (channel === 1) ? offsetCh1 :
+                               (channel === 2) ? offsetCh2 : offsetCh3;
+                btn.style.display = (offset !== 0) ? 'inline-block' : 'none';
+            }
+        }
+
+        function initCalibrationUI() {
+            for (let i = 0; i < 4; i++) {
+                updateResetButtonVisibility(i);
+            }
+        }
+
+        // Cập nhật dữ liệu đồ thị dựa trên chế độ xem được chọn
+        function updateChartData() {
+            if (!realtimeChart) return;
+            
+            const mode = chartSelect.value;
+            if (mode === 'all') {
+                // Hiển thị tất cả dạng %, cần chuẩn hóa CH0 (chia 3.6) và CH3 (chia 600)
+                realtimeChart.data.datasets[0].data = chartDataCh0.map(v => v / 3.6);
+                realtimeChart.data.datasets[1].data = chartDataCh1;
+                realtimeChart.data.datasets[2].data = chartDataCh2;
+                realtimeChart.data.datasets[3].data = chartDataCh3.map(v => v / 600.0);
+            } else {
+                realtimeChart.data.datasets[0].data = chartDataCh0;
+                realtimeChart.data.datasets[1].data = chartDataCh1;
+                realtimeChart.data.datasets[2].data = chartDataCh2;
+                realtimeChart.data.datasets[3].data = chartDataCh3;
+            }
+            realtimeChart.update('none'); // Dùng mode 'none' để tắt animation hiệu ứng mượt hơn khi ghi đè dữ liệu
+        }
+
+        // Khởi tạo đối tượng đồ thị Chart.js
+        function initChart() {
+            chartSelect = document.getElementById('chart-channel-select');
+            const ctx = document.getElementById('realtime-chart').getContext('2d');
+            
+            realtimeChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: chartTimeLabels,
+                    datasets: [
+                        {
+                            label: 'Góc Tay Nâng CH0 (%)',
+                            data: chartDataCh0,
+                            borderColor: '#06b6d4',
+                            backgroundColor: 'rgba(6, 182, 212, 0.03)',
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            fill: true,
+                            tension: 0.15
+                        },
+                        {
+                            label: 'Tấm Chắn Bùn CH1 (%)',
+                            data: chartDataCh1,
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.03)',
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            fill: true,
+                            tension: 0.15
+                        },
+                        {
+                            label: 'Độ Sâu Cày CH2 (%)',
+                            data: chartDataCh2,
+                            borderColor: '#a855f7',
+                            backgroundColor: 'rgba(168, 85, 247, 0.03)',
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            fill: true,
+                            tension: 0.15
+                        },
+                        {
+                            label: 'Vòng Tua CH3 (%)',
+                            data: chartDataCh3,
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.03)',
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            fill: true,
+                            tension: 0.15
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#94a3b8',
+                                font: { family: 'Outfit', size: 12, weight: '500' }
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                            titleFont: { family: 'Outfit' },
+                            bodyFont: { family: 'Outfit' },
+                            borderColor: 'rgba(255, 255, 255, 0.1)',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: {
+                                color: '#64748b',
+                                font: { family: 'Outfit', size: 9 },
+                                maxTicksLimit: 10
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.03)'
+                            }
+                        },
+                        y: {
+                            min: 0,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Tỉ lệ phần trăm (%)',
+                                color: '#94a3b8',
+                                font: { family: 'Outfit', size: 11, weight: '600' }
+                            },
+                            ticks: {
+                                color: '#64748b',
+                                font: { family: 'Outfit' }
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.03)'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Lắng nghe sự kiện đổi chế độ xem kênh đồ thị
+            chartSelect.addEventListener('change', () => {
+                const mode = chartSelect.value;
+                if (mode === 'all') {
+                    realtimeChart.options.scales.y.max = 100;
+                    realtimeChart.options.scales.y.title.text = 'Tỉ lệ phần trăm (%)';
+                    
+                    realtimeChart.data.datasets[0].hidden = false;
+                    realtimeChart.data.datasets[0].label = 'Góc Tay Nâng CH0 (Chuẩn hóa %)';
+                    realtimeChart.data.datasets[1].hidden = false;
+                    realtimeChart.data.datasets[1].label = 'Tấm Chắn Bùn CH1 (%)';
+                    realtimeChart.data.datasets[2].hidden = false;
+                    realtimeChart.data.datasets[2].label = 'Độ Sâu Cày CH2 (%)';
+                    realtimeChart.data.datasets[3].hidden = false;
+                    realtimeChart.data.datasets[3].label = 'Vòng Tua CH3 (Chuẩn hóa %)';
+                } else if (mode === 'ch0') {
+                    realtimeChart.options.scales.y.max = 360;
+                    realtimeChart.options.scales.y.title.text = 'Góc quay (độ)';
+                    
+                    realtimeChart.data.datasets[0].hidden = false;
+                    realtimeChart.data.datasets[0].label = 'Góc Tay Nâng CH0 (độ)';
+                    realtimeChart.data.datasets[1].hidden = true;
+                    realtimeChart.data.datasets[2].hidden = true;
+                    realtimeChart.data.datasets[3].hidden = true;
+                } else if (mode === 'ch1_ch2') {
+                    realtimeChart.options.scales.y.max = 100;
+                    realtimeChart.options.scales.y.title.text = 'Tỷ lệ phần trăm (%)';
+                    
+                    realtimeChart.data.datasets[0].hidden = true;
+                    realtimeChart.data.datasets[1].hidden = false;
+                    realtimeChart.data.datasets[1].label = 'Tấm Chắn Bùn CH1 (%)';
+                    realtimeChart.data.datasets[2].hidden = false;
+                    realtimeChart.data.datasets[2].label = 'Độ Sâu Cày CH2 (%)';
+                    realtimeChart.data.datasets[3].hidden = true;
+                } else if (mode === 'ch3') {
+                    realtimeChart.options.scales.y.max = 60000;
+                    realtimeChart.options.scales.y.title.text = 'Tốc độ quay (RPM)';
+                    
+                    realtimeChart.data.datasets[0].hidden = true;
+                    realtimeChart.data.datasets[1].hidden = true;
+                    realtimeChart.data.datasets[2].hidden = true;
+                    realtimeChart.data.datasets[3].hidden = false;
+                    realtimeChart.data.datasets[3].label = 'Vòng Tua Động Cơ CH3 (RPM)';
+                }
+                updateChartData();
+            });
+        }
+
+        // Bắt đầu kết nối khi tải trang
+        window.addEventListener('load', () => {
+            console.log("Hệ thống giám sát đã sẵn sàng.");
+            initCalibrationUI();
+            initChart();
+            motorCtrlSlider.addEventListener('input', handleSliderInput);
+        });
+    </script>
+</body>
+</html>

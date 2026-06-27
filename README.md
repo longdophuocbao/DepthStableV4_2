@@ -1,0 +1,121 @@
+# Hệ Thống Giám Sát Cảm Biến Và Điều Khiển Động Cơ Tractor (Tractor Monitor & Control)
+
+Hệ thống thu thập dữ liệu cảm biến chính xác cao (tần số lấy mẫu 100Hz) sử dụng board **ESP32** kết hợp với module chuyển đổi ADC 24-bit chuyên dụng **ProtoCentral ADS1220**. Dự án tích hợp bảng điều khiển giao diện web (Web Dashboard) hiển thị thời gian thực và điều khiển tốc độ động cơ qua cổng nối tiếp (COM Port) sử dụng Web Serial API.
+
+---
+
+## 🛠️ Thành Phần Hệ Thống & Sơ Đồ Đấu Nối
+
+### 1. Phần Cứng Sử Dụng:
+- **MCU**: ESP32 (ví dụ: DOIT ESP32 DevKit V1)
+- **ADC**: ProtoCentral ADS1220 24-bit ADC (giao tiếp SPI)
+- **Cảm biến**:
+  - **WDD35D**: Cảm biến góc xoay tay nâng hạ (Lifting Arm).
+  - **Linear Potentiometer 1**: Đo vị trí tấm chắn bùn sau (Tailboard).
+  - **Linear Potentiometer 2**: Đo độ sâu cày xới (Plowing Depth).
+  - **Motor Speed Sensor**: Đo điện áp xung phát ra để tính vận tốc quay trục động cơ (RPM).
+- **Cơ cấu chấp hành**: Mạch công suất điều khiển động cơ nhận tín hiệu PWM từ ESP32.
+
+### 2. Sơ Đồ Đấu Nối Chân (Pinout):
+
+| Thiết bị | Chân ESP32 | Chức năng | Mô tả |
+| :--- | :--- | :--- | :--- |
+| **ADS1220** | GPIO 5 | **CS** | Chip Select |
+| **ADS1220** | GPIO 4 | **DRDY** | Data Ready Indicator |
+| **ADS1220** | GPIO 18 | **SCLK** | SPI Clock (VSPI) |
+| **ADS1220** | GPIO 19 | **MISO** | SPI Master In Slave Out (VSPI) |
+| **ADS1220** | GPIO 23 | **MOSI** | SPI Master Out Slave In (VSPI) |
+| **ADS1220** | - | **AVDD / VREF** | Nối nguồn 5V làm điện áp tham chiếu ngoại |
+| **Motor Drive** | GPIO 25 | **PWM Out** | Tín hiệu điều xung điều tốc động cơ |
+| **Motor Drive** | GPIO 26 | **Dir Out** | Tín hiệu kích đảo chiều (HIGH=Tiến, LOW=Lùi) |
+| **Limit Switch** | GPIO 32 | **Limit Fwd In** | Ngắt ngoài giới hạn hành trình Tiến (Up) |
+| **Limit Switch** | GPIO 33 | **Limit Rev In** | Ngắt ngoài giới hạn hành trình Lùi (Down) |
+
+---
+
+## 🧠 Kiến Trúc Đa Nhân Song Song (Dual-Core Multitasking)
+
+Để đảm bảo tần số lấy mẫu 100Hz chính xác tuyệt đối và không bị trễ bởi các tác vụ truyền thông, chương trình sử dụng hệ điều hành thời gian thực **FreeRTOS** để chia việc chạy song song trên 2 nhân của ESP32:
+- **Core 0 (Sensor Read Task)**: Chuyên trách việc giao tiếp SPI để đọc dữ liệu thô từ chip ADC 24-bit ADS1220 (chạy ở mức ưu tiên cao hơn, định kỳ mỗi 10ms).
+- **Core 1 (Serial Comm Task)**: Đảm nhận việc gửi gói tin cảm biến lên PC qua UART, đồng thời đọc và thực thi lệnh điều tốc động cơ nhận được từ Web Dashboard (chạy định kỳ mỗi 10ms).
+- **Thread-Safety**: Dữ liệu cảm biến truyền giữa 2 Core thông qua một cấu trúc gói tin dùng chung được bảo vệ bằng cơ chế **Mutex Semaphore (`packetMutex`)** giúp triệt tiêu hoàn toàn khả năng xung đột bộ nhớ.
+
+---
+
+## 📊 Bản Đồ Kênh Cảm Biến & Quy Đổi Vật Lý
+
+Tất cả 4 kênh ADC đều được cấu hình ở chế độ đọc **Single-Ended (Đơn cực)** với điện áp tham chiếu ngoại **VREF = AVDD = 5V**:
+
+1. **Kênh 0 (AIN0)**: Đọc cảm biến góc **WDD35D**
+   - Giá trị vật lý: Góc quay tay nâng từ `0.0°` đến `360.0°`.
+2. **Kênh 1 (AIN1)**: Đọc **Biến trở Linear 1**
+   - Giá trị vật lý: Độ mở tấm chắn bùn sau (Tailboard) từ `0.0%` đến `100.0%`.
+3. **Kênh 2 (AIN2)**: Đọc **Biến trở Linear 2**
+   - Giá trị vật lý: Độ sâu cày xới (Depth) từ `0.0%` đến `100.0%`.
+4. **Kênh 3 (AIN3)**: Đọc cảm biến **Vận tốc động cơ (RPM)**
+   - Giá trị vật lý: Tính toán từ điện áp đo được (0V - 5V) sang tốc độ vòng quay từ `0` đến `60,000 RPM`.
+
+---
+
+## 🔌 Giao Thức Truyền Nhận (Serial Binary Protocol)
+
+Để tăng tốc độ truyền nhận lên **100Hz** và tối ưu băng thông đường truyền, hệ thống sử dụng giao thức truyền nhận dạng nhị phân (Binary) thay thế cho JSON.
+
+### 1. Chiều gửi từ ESP32 lên PC (Dữ liệu Cảm biến - 20 Bytes)
+Tần số gửi: **100Hz** (mỗi 10ms). Cấu trúc của một gói tin bao gồm:
+
+| Vị trí Byte | Kiểu dữ liệu | Tên trường | Ý nghĩa | Giá trị |
+| :--- | :--- | :--- | :--- | :--- |
+| `0` | `uint8_t` | Header 1 | Nhận diện bắt đầu gói | `0xAA` |
+| `1` | `uint8_t` | Header 2 | Nhận diện bắt đầu gói | `0x55` |
+| `2 - 5` | `int32_t` | ch0 | Giá trị raw ADC Kênh 0 | 0 đến 8,388,607 (24-bit) |
+| `6 - 9` | `int32_t` | ch1 | Giá trị raw ADC Kênh 1 | 0 đến 8,388,607 (24-bit) |
+| `10 - 13` | `int32_t` | ch2 | Giá trị raw ADC Kênh 2 | 0 đến 8,388,607 (24-bit) |
+| `14 - 17` | `int32_t` | ch3 | Giá trị raw ADC Kênh 3 | 0 đến 8,388,607 (24-bit) |
+| `18` | `uint8_t` | limitStatus | Trạng thái công tắc giới hạn | Bit 0: Fwd, Bit 1: Rev |
+| `19` | `uint8_t` | checksum | Tổng kiểm tra gói tin | `SUM(Byte 0 -> Byte 18) & 0xFF` |
+
+### 2. Chiều gửi từ PC xuống ESP32 (Lệnh điều khiển Động cơ - 4 Bytes)
+Gửi đi khi người dùng thay đổi giá trị thanh trượt hoặc chiều quay (Throttled tối đa ở tần số 20Hz để tránh nghẽn luồng UART).
+
+| Vị trí Byte | Kiểu dữ liệu | Giá trị | Ý nghĩa |
+| :--- | :--- | :--- | :--- |
+| `0` | `uint8_t` | `0x5A` | Ký tự bắt đầu lệnh (Start Marker) |
+| `1` | `uint8_t` | `0` đến `255` | Giá trị tốc độ PWM cần thiết lập |
+| `2` | `uint8_t` | `0` hoặc `1` | Chiều quay động cơ (1 = Tiến, 0 = Lùi) |
+| `3` | `uint8_t` | `0xA5` | Ký tự kết thúc lệnh (End Marker) |
+
+---
+
+## 💻 Giao Diện Giám Sát Web Dashboard (`data/index.html`)
+
+Được thiết kế dựa trên phong cách hiện đại Glassmorphism kết hợp hiệu ứng neon tối giản. Các chức năng chính bao gồm:
+- **Kết nối cổng COM trực tiếp**: Sử dụng Web Serial API kết nối trực tiếp với ESP32 mà không cần cài đặt server hay ứng dụng trung gian (Yêu cầu trình duyệt Chrome, Edge hoặc Opera).
+- **Giám sát trực quan**:
+  - Kim chỉ thị góc quay WDD35D chuyển động mượt mà.
+  - Thanh tiến trình trực quan cho 2 cảm biến Linear (Tailboard & Depth).
+  - Vòng tua máy RPM đo vận tốc động cơ kèm hiển thị điện áp thực tế.
+- **Đồ thị thời gian thực (Real-time Graph)**: Tích hợp thư viện Chart.js hiển thị diễn biến dữ liệu của các kênh dưới dạng biểu đồ đường. Có bộ lọc chuyển đổi linh hoạt: xem đồng thời tất cả các kênh (dưới dạng phần trăm chuẩn hóa 0-100%) hoặc xem chi tiết riêng lẻ từng kênh (theo đơn vị góc độ, % hoặc RPM thực tế).
+- **Tần số tối ưu**: Dữ liệu cảm biến được truyền nhận và xử lý ngầm ở tần số **100Hz**. Giao diện các chỉ số hiển thị (kim quay, thanh tiến trình, số hiển thị) được vẽ lại ở tần số cao **50Hz** (mỗi 2 gói tin) để tạo ra phản hồi chuyển động tức thời, mượt mà như analog. Đồng thời, biểu đồ Chart.js được giới hạn vẽ lại ở tần số **10Hz** (mỗi 10 gói tin) để tối ưu hóa CPU cho máy tính.
+- **Ghi dữ liệu (Data Logging)**: Hỗ trợ ghi dữ liệu thực tế ở tần số **100Hz** trực tiếp sang bộ nhớ đệm, sau đó xuất ra file **CSV** để phân tích chuyên sâu (có hiển thị thời gian trôi qua chính xác dạng mili-giây).
+- **Thống kê lỗi**: Đếm và hiển thị trực quan số lượng gói tin bị lỗi checksum (nếu có nhiễu trên đường truyền UART).
+- **Cân chỉnh điểm 0 (Zero Calibration)**: Tích hợp nút **Set 0** và **Reset** cho từng kênh cảm biến. Khi nhấp **Set 0**, hệ thống sẽ lấy giá trị hiện tại làm mốc 0 vật lý và lưu trữ vào `localStorage` của trình duyệt để tự động áp dụng trong các lần chạy sau. Nút **Reset** dùng để xóa mốc hiệu chuẩn và trở về mặc định.
+- **Điều khiển Động cơ**: Thanh gạt (Slider) tích hợp chuyển sắc neon đỏ-cam giúp tinh chỉnh chu kỳ nhiệm vụ PWM (0-255) cho ESP32.
+
+---
+
+## 🚀 Hướng Dẫn Cài Đặt Và Vận Hành
+
+### Bước 1: Cài đặt và nạp chương trình cho ESP32
+1. Mở thư mục dự án bằng **VS Code** có cài đặt tiện ích mở rộng **PlatformIO IDE**.
+2. Nhấn nút **Build** (biểu tượng chữ V) dưới thanh trạng thái để biên dịch chương trình.
+3. Kết nối ESP32 với máy tính qua cáp USB, sau đó nhấn **Upload** (biểu tượng mũi tên sang phải) để nạp code.
+
+### Bước 2: Khởi chạy Giao diện giám sát trên PC
+1. Đi tới thư mục `data/` trong thư mục dự án.
+2. Click đúp vào file `index.html` để mở giao diện trên trình duyệt Chrome hoặc Edge.
+3. Nhấp vào nút **Kết nối cổng COM** 🔌 trên thanh tiêu đề và chọn đúng cổng COM của ESP32.
+4. Sau khi kết nối thành công:
+   - Các chỉ số cảm biến sẽ bắt đầu thay đổi thời gian thực.
+   - Nút **Ghi dữ liệu** ⏺️ và thanh **Điều khiển tốc độ động cơ** sẽ được kích hoạt để sử dụng.
+   - Bấm **Ghi dữ liệu** để bắt đầu log, sau khi nhấn **Dừng**, trình duyệt sẽ tự động tải xuống file CSV kết quả.
