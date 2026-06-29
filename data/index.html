@@ -728,6 +728,103 @@
             display: block;
         }
 
+        /* Styles cho Tab Điều khiển và Telemetry */
+        .controller-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+            width: 100%;
+            margin-top: 1rem;
+        }
+
+        @media (min-width: 900px) {
+            .controller-grid {
+                grid-template-columns: 420px 1fr;
+            }
+        }
+
+        .config-form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            margin-bottom: 0.85rem;
+        }
+
+        .config-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .config-input {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--panel-border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            padding: 0.5rem 0.75rem;
+            font-size: 0.9rem;
+            width: 100%;
+            font-family: monospace;
+            box-sizing: border-box;
+        }
+
+        .config-input:focus {
+            border-color: var(--accent-cyan);
+            outline: none;
+            box-shadow: 0 0 8px rgba(6, 182, 212, 0.3);
+        }
+
+        .config-btn-submit {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(6, 182, 212, 0.2);
+            text-align: center;
+            width: 100%;
+            margin-top: 1.25rem;
+        }
+
+        .config-btn-submit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(6, 182, 212, 0.4);
+        }
+
+        .telemetry-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .telemetry-box {
+            background: rgba(15, 23, 42, 0.45);
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            padding: 0.75rem;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .telemetry-lbl {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .telemetry-val {
+            font-size: 1.25rem;
+            font-family: monospace;
+            font-weight: bold;
+            color: var(--accent-cyan);
+        }
+
         /* Styles cho Simulator */
         .simulator-card {
             grid-column: 1 / -1;
@@ -924,6 +1021,35 @@
             height: 4px;
             border-radius: 2px;
         }
+
+        /* Styles cho Tab Bộ điều khiển PID-SMC theo MonitorControl */
+        .controller-right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            width: 100%;
+        }
+
+        .controller-charts-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+            width: 100%;
+        }
+
+        @media (min-width: 1200px) {
+            .controller-charts-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .chart-card-wide {
+                grid-column: 1 / -1;
+            }
+        }
+
+        .card-wide-no-bg {
+            grid-column: 1 / -1;
+            width: 100%;
+        }
     </style>
 </head>
 <body>
@@ -957,6 +1083,7 @@
     <div class="tabs-group">
         <button id="tab-dashboard" class="tab-btn active" onclick="switchTab('dashboard')">📊 Giám Sát Realtime</button>
         <button id="tab-simulator" class="tab-btn" onclick="switchTab('simulator')">🚜 Mô Phỏng Động Học</button>
+        <button id="tab-controller" class="tab-btn" onclick="switchTab('controller')">🎛️ Bộ Điều Khiển PID-SMC</button>
     </div>
 
     <!-- Tab Contents -->
@@ -1037,18 +1164,18 @@
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.25rem;">
                         <div class="ruler-marks" style="flex-grow: 1; margin-top: 0;">
-                            <span class="ruler-mark">0% (Đóng)</span>
-                            <span class="ruler-mark">25%</span>
-                            <span class="ruler-mark">50%</span>
-                            <span class="ruler-mark">75%</span>
-                            <span class="ruler-mark">100% (Mở rộng)</span>
+                            <span class="ruler-mark">0° (Đóng)</span>
+                            <span class="ruler-mark">10°</span>
+                            <span class="ruler-mark">20°</span>
+                            <span class="ruler-mark">30°</span>
+                            <span class="ruler-mark">40° (Mở rộng)</span>
                         </div>
                         <div style="display: flex; gap: 0.35rem; margin-left: 1rem; align-items: center;">
                             <button class="calib-btn-small" onclick="setZero(1)" title="Đặt vị trí hiện tại làm mốc 0">Set 0</button>
                             <button class="calib-btn-small reset" id="btn-reset-1" onclick="resetZero(1)" style="display: none;" title="Xóa mốc 0">Reset</button>
                             <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500; margin-left: 0.5rem;">Bù:</span>
                             <input type="number" id="input-offset-val-1" value="0" step="0.1" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.15rem 0.3rem; border-radius: 6px; font-size: 0.75rem; width: 50px; text-align: center; outline: none; font-family: monospace;" oninput="updateUserOffset(1, this.value)">
-                            <span style="font-size: 0.75rem; color: var(--text-secondary);">%</span>
+                            <span style="font-size: 0.75rem; color: var(--text-secondary);">°</span>
                         </div>
                     </div>
                 </div>
@@ -1359,12 +1486,430 @@
         </div>
     </div>
 
+    <div id="content-controller" class="tab-content">
+        <div class="controller-grid">
+            <!-- Panel Trái: Cấu hình Bộ Điều Khiển -->
+            <div class="card" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
+                <div class="card-header" style="margin-bottom: 0.5rem;">
+                    <span class="card-icon">🎛️</span>
+                    <span class="card-title">Cấu hình Bộ Điều Khiển</span>
+                </div>
+
+                <div class="config-form-group">
+                    <span class="config-label">Chế độ điều khiển (Mode)</span>
+                    <select id="cfg-mode" class="config-input" onchange="toggleModeInputs()">
+                        <option value="0">Tự động duy trì độ sâu (Auto)</option>
+                        <option value="1" selected>Điều khiển góc thủ công (Manual)</option>
+                        <option value="2">Quỹ đạo xung vuông (Step Wave)</option>
+                        <option value="3">Quỹ đạo dao động hình sin (Oscillation)</option>
+                        <option value="4">Xuất trực tiếp điện áp (Direct U)</option>
+                    </select>
+                </div>
+
+                <div class="config-form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                        <span class="config-label">Thời lượng vẽ đồ thị (X-Axis History)</span>
+                        <span id="val_chart_history" class="config-label" style="font-family: monospace; color: var(--accent-cyan); font-weight: bold;">1.0s</span>
+                    </div>
+                    <select id="cfg-chart-history" class="config-input" onchange="updateChartHistory(this.value)">
+                        <option value="1" selected>1.0 giây (50 mẫu)</option>
+                        <option value="2">2.0 giây (100 mẫu)</option>
+                        <option value="5">5.0 giây (250 mẫu)</option>
+                        <option value="10">10.0 giây (500 mẫu)</option>
+                        <option value="20">20.0 giây (1000 mẫu)</option>
+                    </select>
+                </div>
+
+                <!-- CÁC TRƯỜNG NHẬP LIỆU DYNAMIC THEO CHẾ ĐỘ -->
+                <div id="grp-direct-u" class="config-form-group" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                        <span class="config-label">Xuất trực tiếp điện áp (u_direct)</span>
+                        <span id="val_u_direct" class="config-label" style="font-family: monospace; color: var(--accent-cyan); font-weight: bold;">0.00</span>
+                    </div>
+                    <input type="range" id="cfg-u-direct" value="0.0" step="0.05" min="-1.0" max="1.0" class="config-input" style="padding: 0; background: transparent; border: none; height: auto;" oninput="document.getElementById('val_u_direct').innerText = parseFloat(this.value).toFixed(2)">
+                </div>
+
+                <div id="grp-depth-target" class="config-form-group" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                        <span class="config-label">Độ sâu mục tiêu (depth_target) [mm]</span>
+                        <span id="val_depth_target" class="config-label" style="font-family: monospace; color: var(--accent-cyan); font-weight: bold;">20.0</span>
+                    </div>
+                    <input type="range" id="cfg-depth-target" value="20.0" step="0.5" min="-50" max="250" class="config-input" style="padding: 0; background: transparent; border: none; height: auto;" oninput="document.getElementById('val_depth_target').innerText = parseFloat(this.value).toFixed(1)">
+                </div>
+
+                <div id="grp-alpha-manual" class="config-form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                        <span class="config-label">Góc tay nâng thủ công (alpha_manual) [°]</span>
+                        <span id="val_sp_ref" class="config-label" style="font-family: monospace; color: var(--accent-cyan); font-weight: bold;">20.0</span>
+                    </div>
+                    <input type="range" id="cfg-alpha-manual" value="20.0" step="0.5" min="0" max="40" class="config-input" style="padding: 0; background: transparent; border: none; height: auto;" oninput="document.getElementById('val_sp_ref').innerText = parseFloat(this.value).toFixed(1)">
+                </div>
+
+                <div id="grp-wave-params" class="config-form-group" style="display: none; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 0.75rem;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                                <span class="config-label">Biên độ [°]</span>
+                                <span id="val_sp_amp" class="config-label" style="font-family: monospace; color: var(--accent-cyan); font-weight: bold;">5.0</span>
+                            </div>
+                            <input type="range" id="cfg-sp-amp" value="5.0" step="0.5" min="0" max="20" class="config-input" style="padding: 0; background: transparent; border: none; height: auto;" oninput="document.getElementById('val_sp_amp').innerText = parseFloat(this.value).toFixed(1)">
+                        </div>
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                                <span class="config-label">Tần số [Hz]</span>
+                                <span id="val_sp_freq" class="config-label" style="font-family: monospace; color: var(--accent-cyan); font-weight: bold;">0.50</span>
+                            </div>
+                            <input type="range" id="cfg-sp-freq" value="0.5" step="0.01" min="0.01" max="2.0" class="config-input" style="padding: 0; background: transparent; border: none; height: auto;" oninput="document.getElementById('val_sp_freq').innerText = parseFloat(this.value).toFixed(2)">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CÂN CHỈNH PID & SMC -->
+                <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                    <span class="config-label" style="display: block; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent-cyan);">Sliding Mode (SMC) & Surface</span>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem;">
+                        <div>
+                            <span class="config-label" style="display: block; text-align: center; margin-bottom: 0.25rem;">Kp</span>
+                            <input type="number" id="cfg-Kp" value="1.8" step="0.1" class="config-input" style="text-align: center;">
+                        </div>
+                        <div>
+                            <span class="config-label" style="display: block; text-align: center; margin-bottom: 0.25rem;">Ki</span>
+                            <input type="number" id="cfg-Ki" value="1.5" step="0.01" class="config-input" style="text-align: center;">
+                        </div>
+                        <div>
+                            <span class="config-label" style="display: block; text-align: center; margin-bottom: 0.25rem;">Kd</span>
+                            <input type="number" id="cfg-Kd" value="1.33" step="0.01" class="config-input" style="text-align: center;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUPER TWISTING -->
+                <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                    <span class="config-label" style="display: block; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent-green);">Super-Twisting (STA)</span>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                        <div>
+                            <span class="config-label" style="display: block; text-align: center; margin-bottom: 0.25rem;">k1 (α)</span>
+                            <input type="number" id="cfg-K1" value="3.5" step="0.1" class="config-input" style="text-align: center;">
+                        </div>
+                        <div>
+                            <span class="config-label" style="display: block; text-align: center; margin-bottom: 0.25rem;">k2 (β)</span>
+                            <input type="number" id="cfg-K2" value="0.5" step="0.05" class="config-input" style="text-align: center;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MÔ HÌNH SMITH PREDICTOR -->
+                <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                    <span class="config-label" style="display: block; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent-purple);">Smith Predictor (SP)</span>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem;">
+                        <div>
+                            <span class="config-label" style="display: block; text-align: center; margin-bottom: 0.25rem;">Model K</span>
+                            <input type="number" id="cfg-K" value="35.0" step="0.1" class="config-input" style="text-align: center;">
+                        </div>
+                        <div>
+                            <span class="config-label" style="display: block; text-align: center; margin-bottom: 0.25rem;">Model T</span>
+                            <input type="number" id="cfg-tau1" value="1.2" step="0.1" class="config-input" style="text-align: center;">
+                        </div>
+                        <div>
+                            <span class="config-label" style="display: block; text-align: center; margin-bottom: 0.25rem;">Delay L (ms)</span>
+                            <input type="number" id="cfg-L" value="200" step="10" class="config-input" style="text-align: center;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BỘ LỌC TẦN SỐ -->
+                <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                    <span class="config-label" style="display: block; text-transform: uppercase; letter-spacing: 0.05em; color: #f97316;">Bộ Lọc (Filters) - Hz</span>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                        <div>
+                            <span class="config-label" style="display: block; text-align: center; margin-bottom: 0.25rem;">Lifting (fc_lift)</span>
+                            <input type="number" id="cfg-fc-lift" value="10" step="0.5" class="config-input" style="text-align: center;">
+                        </div>
+                        <div>
+                            <span class="config-label" style="display: block; text-align: center; margin-bottom: 0.25rem;">Tailboard (fc_tail)</span>
+                            <input type="number" id="cfg-fc-tail" value="10" step="0.5" class="config-input" style="text-align: center;">
+                        </div>
+                        <div>
+                            <span class="config-label" style="display: block; text-align: center; margin-bottom: 0.25rem;">de Filter (fc_de)</span>
+                            <input type="number" id="cfg-fc-de" value="10" step="0.5" class="config-input" style="text-align: center;">
+                        </div>
+                        <div>
+                            <span class="config-label" style="display: block; text-align: center; margin-bottom: 0.25rem;">Refer (fc_ref)</span>
+                            <input type="number" id="cfg-fc-ref" value="8" step="0.5" class="config-input" style="text-align: center;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CÁC NÚT ĐIỀU KHIỂN -->
+                <div style="display: flex; gap: 0.75rem; margin-top: 0.5rem;">
+                    <button id="cfg-btn-start" onclick="toggleSystemStart()" style="flex: 1; padding: 0.8rem; border-radius: 8px; font-weight: 700; border: none; cursor: pointer; text-align: center; background: #10b981; color: white; transition: all 0.3s;">
+                        🟢 Bắt Đầu (Start)
+                    </button>
+                    <button id="cfg-btn-submit" onclick="sendControllerConfig()" style="flex: 1; padding: 0.8rem; border-radius: 8px; font-weight: 700; border: none; cursor: pointer; text-align: center; background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple)); color: white; transition: all 0.3s;">
+                        💾 Cập Nhật
+                    </button>
+                </div>
+            </div>
+
+            <!-- Panel Phải: Biểu đồ & Telemetry -->
+            <div class="controller-right-panel">
+                <!-- VÙNG 1: ĐÁP ỨNG ĐỘ SÂU (ẨN KHI KHÔNG PHẢI AUTO) -->
+                <div id="depth-section" style="display: none; flex-direction: column; gap: 1.5rem; width: 100%;">
+                    <!-- Chart Độ Sâu -->
+                    <div class="card" style="padding: 1.5rem; height: 360px;">
+                        <div class="card-header" style="margin-bottom: 0.5rem;">
+                            <span class="card-icon">📈</span>
+                            <span class="card-title">Đáp Ứng Độ Sâu (Target vs Est Depth vs Pred Depth)</span>
+                        </div>
+                        <div style="flex: 1; min-height: 250px; position: relative;">
+                            <canvas id="chartDepth"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Lưới giá trị Độ Sâu -->
+                    <div class="telemetry-grid">
+                        <div class="telemetry-box">
+                            <div class="telemetry-lbl">Depth Target (mm)</div>
+                            <div id="val-depth-setpoint" class="telemetry-val" style="color: #3b82f6;">0.0</div>
+                        </div>
+                        <div class="telemetry-box">
+                            <div class="telemetry-lbl">Est. Depth (mm)</div>
+                            <div id="val-depth-current" class="telemetry-val" style="color: #10b981;">0.0</div>
+                        </div>
+                        <div class="telemetry-box">
+                            <div class="telemetry-lbl">Depth Error (mm)</div>
+                            <div id="val-depth-error" class="telemetry-val" style="color: #ef4444;">0.00</div>
+                        </div>
+                        <div class="telemetry-box">
+                            <div class="telemetry-lbl">Response Time</div>
+                            <div id="val-depth-time" class="telemetry-val" style="color: #10b981;">0.00 s</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VÙNG 2: ĐÁP ỨNG GÓC ALPHA (LUÔN HIỂN THỊ) -->
+                <div id="alpha-section" style="display: flex; flex-direction: column; gap: 1.5rem; width: 100%;">
+                    <!-- Chart Alpha -->
+                    <div class="card" style="padding: 1.5rem; height: 360px;">
+                        <div class="card-header" style="margin-bottom: 0.5rem;">
+                            <span class="card-icon">📈</span>
+                            <span class="card-title">Đáp Ứng Góc Alpha (Alpha Ref vs Thực Tế vs Dự Đoán)</span>
+                        </div>
+                        <div style="flex: 1; min-height: 250px; position: relative;">
+                            <canvas id="chartAlpha"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Lưới giá trị Alpha -->
+                    <div class="telemetry-grid" style="grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));">
+                        <div class="telemetry-box">
+                            <div class="telemetry-lbl">Alpha Ref (deg)</div>
+                            <div id="val-alpha-setpoint" class="telemetry-val" style="color: #3b82f6;">0.0</div>
+                        </div>
+                        <div class="telemetry-box">
+                            <div class="telemetry-lbl">Actual Alpha (deg)</div>
+                            <div id="val-alpha-current" class="telemetry-val" style="color: #10b981;">0.0</div>
+                        </div>
+                        <div class="telemetry-box">
+                            <div class="telemetry-lbl">Alpha Error</div>
+                            <div id="val-alpha-error" class="telemetry-val" style="color: #ef4444;">-0.00</div>
+                        </div>
+                        <div class="telemetry-box">
+                            <div class="telemetry-lbl">Pred Alpha (deg)</div>
+                            <div id="val-alpha-pred" class="telemetry-val" style="color: #a855f7;">0.0</div>
+                        </div>
+                        <div class="telemetry-box">
+                            <div class="telemetry-lbl">Response Time</div>
+                            <div id="val-alpha-time" class="telemetry-val" style="color: #10b981;">0.00 s</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VÙNG 3: CÁC BIỂU ĐỒ CHI TIẾT KHÁC -->
+                <div class="controller-charts-grid">
+                    <!-- Chart 2: Control Signal (u) -->
+                    <div class="card chart-card-wide" style="padding: 1.5rem; height: 320px;">
+                        <div class="card-header" style="margin-bottom: 0.5rem;">
+                            <span class="card-icon">⚡</span>
+                            <span class="card-title">Tổng Tín Hiệu Điều Khiển (u)</span>
+                        </div>
+                        <div style="flex: 1; min-height: 210px; position: relative;">
+                            <canvas id="chartControl"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Chart 3: Sliding Surface (s) -->
+                    <div class="card" style="padding: 1.5rem; height: 320px;">
+                        <div class="card-header" style="margin-bottom: 0.5rem;">
+                            <span class="card-icon">〽️</span>
+                            <span class="card-title">Mặt Trượt (s)</span>
+                        </div>
+                        <div style="flex: 1; min-height: 210px; position: relative;">
+                            <canvas id="chartSliding"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Chart 6: Sliding Surface Components -->
+                    <div class="card" style="padding: 1.5rem; height: 320px;">
+                        <div class="card-header" style="margin-bottom: 0.5rem;">
+                            <span class="card-icon">📊</span>
+                            <span class="card-title">Thành Phần Đóng Góp Vào Mặt Trượt (P, I, D)</span>
+                        </div>
+                        <div style="flex: 1; min-height: 210px; position: relative;">
+                            <canvas id="chartSComponents"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Thẻ giá trị Thành Phần Mặt Trượt -->
+                    <div class="card-wide-no-bg" style="grid-column: 1 / -1;">
+                        <div class="telemetry-grid" style="grid-template-columns: repeat(3, 1fr);">
+                            <div class="telemetry-box">
+                                <div class="telemetry-lbl">P (Kp · e)</div>
+                                <div id="val-s-p" class="telemetry-val" style="color: #ef4444;">0.0</div>
+                                <div style="font-size: 0.65rem; color: var(--text-secondary); margin-top: 0.25rem;">Max: <span id="max-s-p" style="font-family: monospace;">0.0</span></div>
+                            </div>
+                            <div class="telemetry-box">
+                                <div class="telemetry-lbl">I (Ki · ∫e)</div>
+                                <div id="val-s-i" class="telemetry-val" style="color: #3b82f6;">0.0</div>
+                                <div style="font-size: 0.65rem; color: var(--text-secondary); margin-top: 0.25rem;">Max: <span id="max-s-i" style="font-family: monospace;">0.0</span></div>
+                            </div>
+                            <div class="telemetry-box">
+                                <div class="telemetry-lbl">D (Kd · ė)</div>
+                                <div id="val-s-d" class="telemetry-val" style="color: #10b981;">0.0</div>
+                                <div style="font-size: 0.65rem; color: var(--text-secondary); margin-top: 0.25rem;">Max: <span id="max-s-d" style="font-family: monospace;">0.0</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chart 4: u_eq -->
+                    <div class="card" style="padding: 1.5rem; height: 320px;">
+                        <div class="card-header" style="margin-bottom: 0.5rem;">
+                            <span class="card-icon">⚖️</span>
+                            <span class="card-title">Tín Hiệu Tương Đương (u_eq)</span>
+                        </div>
+                        <div style="flex: 1; min-height: 210px; position: relative;">
+                            <canvas id="chartUeq"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Chart 7: u_eq Components -->
+                    <div class="card" style="padding: 1.5rem; height: 320px;">
+                        <div class="card-header" style="margin-bottom: 0.5rem;">
+                            <span class="card-icon">📊</span>
+                            <span class="card-title">Thành Phần Của u_eq</span>
+                        </div>
+                        <div style="flex: 1; min-height: 210px; position: relative;">
+                            <canvas id="chartUeqComponents"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Thẻ giá trị u_eq -->
+                    <div class="card-wide-no-bg" style="grid-column: 1 / -1;">
+                        <div class="telemetry-grid" style="grid-template-columns: repeat(5, 1fr);">
+                            <div class="telemetry-box">
+                                <div class="telemetry-lbl">(a1 · α̇) / b</div>
+                                <div id="val-ueq-1" class="telemetry-val" style="color: #8b5cf6;">0.0</div>
+                                <div style="font-size: 0.65rem; color: var(--text-secondary); margin-top: 0.25rem;">Max: <span id="max-ueq-1" style="font-family: monospace;">0.0</span></div>
+                            </div>
+                            <div class="telemetry-box">
+                                <div class="telemetry-lbl">(a2 · yp) / b</div>
+                                <div id="val-ueq-2" class="telemetry-val" style="color: #f97316;">0.0</div>
+                                <div style="font-size: 0.65rem; color: var(--text-secondary); margin-top: 0.25rem;">Max: <span id="max-ueq-2" style="font-family: monospace;">0.0</span></div>
+                            </div>
+                            <div class="telemetry-box">
+                                <div class="telemetry-lbl">α̈_ref / b</div>
+                                <div id="val-ueq-3" class="telemetry-val" style="color: #14b8a6;">0.0</div>
+                                <div style="font-size: 0.65rem; color: var(--text-secondary); margin-top: 0.25rem;">Max: <span id="max-ueq-3" style="font-family: monospace;">0.0</span></div>
+                            </div>
+                            <div class="telemetry-box">
+                                <div class="telemetry-lbl">-(Kp/Kd·de) / b</div>
+                                <div id="val-ueq-4" class="telemetry-val" style="color: #ef4444;">0.0</div>
+                                <div style="font-size: 0.65rem; color: var(--text-secondary); margin-top: 0.25rem;">Max: <span id="max-ueq-4" style="font-family: monospace;">0.0</span></div>
+                            </div>
+                            <div class="telemetry-box">
+                                <div class="telemetry-lbl">-(Ki/Kd·e) / b</div>
+                                <div id="val-ueq-5" class="telemetry-val" style="color: #3b82f6;">0.0</div>
+                                <div style="font-size: 0.65rem; color: var(--text-secondary); margin-top: 0.25rem;">Max: <span id="max-ueq-5" style="font-family: monospace;">0.0</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chart 5: u_sw -->
+                    <div class="card" style="padding: 1.5rem; height: 320px;">
+                        <div class="card-header" style="margin-bottom: 0.5rem;">
+                            <span class="card-icon">⚡</span>
+                            <span class="card-title">Tín Hiệu Chuyển Mạch (u_sw)</span>
+                        </div>
+                        <div style="flex: 1; min-height: 210px; position: relative;">
+                            <canvas id="chartUsw"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Chart 8: u_sw Components -->
+                    <div class="card" style="padding: 1.5rem; height: 320px;">
+                        <div class="card-header" style="margin-bottom: 0.5rem;">
+                            <span class="card-icon">📊</span>
+                            <span class="card-title">Thành Phần Của u_sw</span>
+                        </div>
+                        <div style="flex: 1; min-height: 210px; position: relative;">
+                            <canvas id="chartUswComponents"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Thẻ giá trị u_sw -->
+                    <div class="card-wide-no-bg" style="grid-column: 1 / -1;">
+                        <div class="telemetry-grid" style="grid-template-columns: repeat(2, 1fr);">
+                            <div class="telemetry-box">
+                                <div class="telemetry-lbl">-k1 · √|s| · sgn(s)</div>
+                                <div id="val-usw-1" class="telemetry-val" style="color: #f43f5e;">0.0</div>
+                                <div style="font-size: 0.65rem; color: var(--text-secondary); margin-top: 0.25rem;">Max: <span id="max-usw-1" style="font-family: monospace;">0.0</span></div>
+                            </div>
+                            <div class="telemetry-box">
+                                <div class="telemetry-lbl">∫ u_sw dt</div>
+                                <div id="val-usw-2" class="telemetry-val" style="color: #0ea5e9;">0.0</div>
+                                <div style="font-size: 0.65rem; color: var(--text-secondary); margin-top: 0.25rem;">Max: <span id="max-usw-2" style="font-family: monospace;">0.0</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chart 9: Lifting -->
+                    <div class="card" style="padding: 1.5rem; height: 320px;">
+                        <div class="card-header" style="margin-bottom: 0.5rem;">
+                            <span class="card-icon">🚜</span>
+                            <span class="card-title">Lifting (Raw vs Filter)</span>
+                        </div>
+                        <div style="flex: 1; min-height: 210px; position: relative;">
+                            <canvas id="chartLifting"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Chart 10: Tailboard -->
+                    <div class="card" style="padding: 1.5rem; height: 320px;">
+                        <div class="card-header" style="margin-bottom: 0.5rem;">
+                            <span class="card-icon">🚜</span>
+                            <span class="card-title">Tailboard (Raw vs Filter)</span>
+                        </div>
+                        <div style="flex: 1; min-height: 210px; position: relative;">
+                            <canvas id="chartTailboard"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <footer>
         <p>Phần cứng: ESP32 + ProtoCentral ADS1220 24-bit ADC</p>
         <p style="margin-top: 0.25rem; font-size: 0.75rem; color: rgba(255,255,255,0.2);">© 2026 Developed for Tractor Control System</p>
     </footer>
 
     <script>
+        // Giới hạn tỷ lệ quy đổi vật lý của cảm biến (Sensor scale limits)
+        const SENSOR_LIMIT_CH0 = 345.0;   // Góc tay nâng (0 - 40 độ)
+        const SENSOR_LIMIT_CH1 = 250.0;   // Góc tấm chắn bùn sau (0 - 40 độ)
+        const SENSOR_LIMIT_CH2 = 250.0;  // Độ sâu cày xới (0 - 100%)
+        const SENSOR_LIMIT_CH3 = 60000.0; // Vòng tua động cơ (0 - 60000 RPM)
+
         // Element các kênh
         const valAngle = document.getElementById('val-angle');
         const rawCh0 = document.getElementById('raw-ch0');
@@ -1401,26 +1946,27 @@
                 // Cập nhật góc đo thực tế cho Simulator
                 latestRealtimeAngle = angle;
                 
-                // Cập nhật góc quay kim chỉ
-                gaugePointer.style.transform = `translate(-50%, -100%) rotate(${angle}deg)`;
+                // Cập nhật góc quay kim chỉ (quy đổi về 360 độ của mặt gauge hiển thị)
+                const displayAngle = (angle / SENSOR_LIMIT_CH0) * 360.0;
+                gaugePointer.style.transform = `translate(-50%, -100%) rotate(${displayAngle}deg)`;
                 
                 // Cập nhật độ rộng viền sáng tròn (dashoffset)
-                const offset = GAUGE_CIRCUMFERENCE - (angle / 360) * GAUGE_CIRCUMFERENCE;
+                const offset = GAUGE_CIRCUMFERENCE - (angle / SENSOR_LIMIT_CH0) * GAUGE_CIRCUMFERENCE;
                 gaugeFillRing.style.strokeDashoffset = offset;
 
                 // 2. Cập nhật Kênh 1 (Linear 1)
                 const raw1 = data.ch1.raw;
                 const percent1 = data.ch1.val;
-                valCh1Percent.innerText = `${percent1.toFixed(1)}%`;
+                valCh1Percent.innerText = `${percent1.toFixed(1)}°`;
                 rawCh1.innerText = `(Raw: ${raw1})`;
-                fillCh1.style.width = `${percent1}%`;
+                fillCh1.style.width = `${(percent1 / SENSOR_LIMIT_CH1) * 100.0}%`;
 
                 // 3. Cập nhật Kênh 2 (Linear 2)
                 const raw2 = data.ch2.raw;
                 const percent2 = data.ch2.val;
                 valCh2Percent.innerText = `${percent2.toFixed(1)}%`;
                 rawCh2.innerText = `(Raw: ${raw2})`;
-                fillCh2.style.width = `${percent2}%`;
+                fillCh2.style.width = `${(percent2 / SENSOR_LIMIT_CH2) * 100.0}%`;
 
                 // 4. Cập nhật Kênh 3 (Vận tốc động cơ)
                 const raw3 = data.ch3.raw;
@@ -1431,11 +1977,11 @@
                 valMotorVoltage.innerText = `${voltage3.toFixed(2)} V`;
                 rawCh3.innerText = `Raw ADC: ${raw3}`;
                 
-                // RPM tối đa là 60000 RPM (quay kim từ 0 đến 360 độ)
-                const rpmAngle = (rpm3 / 60000.0) * 360.0;
+                // RPM tối đa là SENSOR_LIMIT_CH3 (quay kim từ 0 đến 360 độ)
+                const rpmAngle = (rpm3 / SENSOR_LIMIT_CH3) * 360.0;
                 motorPointer.style.transform = `translate(-50%, -100%) rotate(${rpmAngle}deg)`;
                 
-                const motorOffset = GAUGE_CIRCUMFERENCE - (rpm3 / 60000.0) * GAUGE_CIRCUMFERENCE;
+                const motorOffset = GAUGE_CIRCUMFERENCE - (rpm3 / SENSOR_LIMIT_CH3) * GAUGE_CIRCUMFERENCE;
                 motorFillRing.style.strokeDashoffset = motorOffset;
 
                 // Cập nhật trạng thái công tắc hành trình giới hạn (giao diện)
@@ -1484,6 +2030,56 @@
         let serialReader = null;
         let serialWriter = null;
         let serialKeepReading = false;
+
+        // Biến telemetry cho bộ điều khiển PID-SMC
+        let MAX_CTRL_CHART_POINTS = 50;
+        let lastReceivedParamsTime = 0; // Tránh xung đột ghi đè khi đang gõ
+        let isSystemRunning = false; // Trạng thái chạy hệ thống
+
+        let chartDepth = null;
+        let chartAlpha = null;
+        let chartControl = null;
+        let chartSliding = null;
+        let chartSComponents = null;
+        let chartUeq = null;
+        let chartUeqComponents = null;
+        let chartUsw = null;
+        let chartUswComponents = null;
+        let chartLifting = null;
+        let chartTailboard = null;
+
+        // Biến phục vụ tính toán thành phần & Response Time
+        let latestRotaryAngle = 0.0;
+        let latestTailPercent = 0.0;
+
+        function createResponseTimeTracker() {
+            return { lastSp: null, startTime: 0, settledTime: 0.00, isMeasuring: false };
+        }
+        let depthRt = createResponseTimeTracker();
+        let alphaRt = createResponseTimeTracker();
+
+        let maxStats = {
+            's-p': 0, 's-i': 0, 's-d': 0,
+            'ueq-1': 0, 'ueq-2': 0, 'ueq-3': 0, 'ueq-4': 0, 'ueq-5': 0,
+            'usw-1': 0, 'usw-2': 0
+        };
+
+        class ReferenceFilter {
+            constructor() {
+                this.x1 = 20.0; // default initial manual ref
+                this.x2 = 0.0;
+                this.omega = 8.0; // default omega_ref
+            }
+            update(input, dt) {
+                let ddot = this.omega * this.omega * (input - this.x1) - 2.0 * this.omega * this.x2;
+                this.x2 += ddot * dt;
+                this.x1 += this.x2 * dt;
+                return { val: this.x1, dot: this.x2, ddot: ddot };
+            }
+        }
+        const jsRefFilter = new ReferenceFilter();
+        let controllerChart = null;
+        let ctrlUpdateCounter = 0;
 
         // Trạng thái chiều quay động cơ và các nút
         let motorDirection = 1; // 1 = Fwd (Tiến), 0 = Rev (Lùi)
@@ -1666,17 +2262,31 @@
                 btnRecord.style.opacity = '1';
                 btnRecord.style.cursor = 'pointer';
 
-                // Kích hoạt thanh điều khiển động cơ và hướng quay
-                motorCtrlSlider.removeAttribute('disabled');
-                btnDirFwd.removeAttribute('disabled');
-                btnDirRev.removeAttribute('disabled');
-                btnMotorToggleEn.removeAttribute('disabled');
+                // Kích hoạt thanh điều khiển động cơ và hướng quay tùy theo tab hiện tại
+                const isDashboardActive = document.getElementById('tab-dashboard').classList.contains('active');
+                if (isDashboardActive) {
+                    motorCtrlSlider.removeAttribute('disabled');
+                    btnDirFwd.removeAttribute('disabled');
+                    btnDirRev.removeAttribute('disabled');
+                    btnMotorToggleEn.removeAttribute('disabled');
+                } else {
+                    motorCtrlSlider.setAttribute('disabled', 'true');
+                    btnDirFwd.setAttribute('disabled', 'true');
+                    btnDirRev.setAttribute('disabled', 'true');
+                    btnMotorToggleEn.setAttribute('disabled', 'true');
+                }
+
+                // Tự động đồng bộ các giá trị hiệu chuẩn lưu trong localStorage xuống ESP32
+                setTimeout(() => {
+                    if (serialPort && serialWriter) {
+                        sendControllerConfig();
+                    }
+                }, 500);
 
                 // Đọc luồng dữ liệu thô (nhị phân) từ cổng COM
                 serialReader = serialPort.readable.getReader();
 
-                const PACKET_SIZE = 20;
-                let rxBuffer = new Uint8Array(PACKET_SIZE);
+                let rxBuffer = new Uint8Array(128); // Bộ đệm lớn
                 let rxIndex = 0;
                 let packetCount = 0;
 
@@ -1686,77 +2296,76 @@
                         break;
                     }
                     
-                    // Duyệt qua từng byte nhận được trong mảng Uint8Array
                     for (let i = 0; i < value.length; i++) {
                         const byte = value[i];
                         
-                        // Chờ Header 1 (0xAA) ở vị trí đầu tiên
                         if (rxIndex === 0) {
                             if (byte === 0xAA) {
                                 rxBuffer[0] = byte;
                                 rxIndex = 1;
                             }
-                        } 
-                        // Chờ Header 2 (0x55) ở vị trí thứ hai
-                        else if (rxIndex === 1) {
-                            if (byte === 0x55) {
+                            continue;
+                        }
+                        
+                        if (rxIndex === 1) {
+                            if (byte === 0x55 || byte === 0x56 || byte === 0x57) {
                                 rxBuffer[1] = byte;
                                 rxIndex = 2;
                             } else {
-                                rxIndex = 0; // Sai Header, reset tìm lại
+                                rxIndex = 0;
                             }
-                        } 
-                        // Thu thập các byte dữ liệu tiếp theo
-                        else {
-                            rxBuffer[rxIndex] = byte;
-                            rxIndex++;
+                            continue;
+                        }
+                        
+                        rxBuffer[rxIndex] = byte;
+                        rxIndex++;
+                        
+                        let targetSize = 20;
+                        if (rxBuffer[1] === 0x55) targetSize = 20;
+                        else if (rxBuffer[1] === 0x56) targetSize = 52;
+                        else if (rxBuffer[1] === 0x57) targetSize = 89;
+                        
+                        if (rxIndex === targetSize) {
+                            let sum = 0;
+                            for (let j = 0; j < targetSize - 1; j++) {
+                                sum += rxBuffer[j];
+                            }
+                            sum = sum & 0xFF;
                             
-                            // Đã thu đủ gói tin (19 bytes)
-                            if (rxIndex === PACKET_SIZE) {
-                                // Tính toán checksum của các byte trước đó
-                                let sum = 0;
-                                for (let j = 0; j < PACKET_SIZE - 1; j++) {
-                                    sum += rxBuffer[j];
-                                }
-                                sum = sum & 0xFF; // Rút gọn về 1 byte
-                                
-                                // So sánh với byte Checksum nhận được
-                                if (sum === rxBuffer[PACKET_SIZE - 1]) {
-                                    // Gói tin hợp lệ, giải mã
+                            if (sum === rxBuffer[targetSize - 1]) {
+                                if (rxBuffer[1] === 0x55) {
+                                    // 1. Phân tích gói tin cảm biến gốc (20 bytes)
                                     const dataView = new DataView(rxBuffer.buffer);
+                                    const rawCh0 = dataView.getInt32(2, true);
+                                    const rawCh1 = dataView.getInt32(6, true);
+                                    const rawCh2 = dataView.getInt32(10, true);
+                                    const rawCh3 = dataView.getInt32(14, true);
+                                    const limitStatus = rxBuffer[18];
                                     
-                                    // Đọc các giá trị int32_t (Little Endian, true)
-                                    const rawCh0 = dataView.getInt32(2, true);  // Bytes 2-5
-                                    const rawCh1 = dataView.getInt32(6, true);  // Bytes 6-9
-                                    const rawCh2 = dataView.getInt32(10, true); // Bytes 10-13
-                                    const rawCh3 = dataView.getInt32(14, true); // Bytes 14-17
-                                    const limitStatus = rxBuffer[18];           // Byte 18
-                                    
-                                    // Lưu trữ giá trị raw mới nhất phục vụ cân chỉnh
                                     latestRawCh0 = rawCh0;
                                     latestRawCh1 = rawCh1;
                                     latestRawCh2 = rawCh2;
                                     latestRawCh3 = rawCh3;
 
-                                    // Áp dụng offset cân chỉnh
                                     const rawCh0Adjusted = rawCh0 - offsetCh0;
                                     const rawCh1Adjusted = rawCh1 - offsetCh1;
                                     const rawCh2Adjusted = rawCh2 - offsetCh2;
                                     const rawCh3Adjusted = rawCh3 - offsetCh3;
 
-                                    // Quy đổi giá trị vật lý đã hiệu chuẩn kèm bù offset người dùng nhập
-                                     let angle = (rawCh0Adjusted / 8388607.0) * 360.0 + userOffsetCh0;
-                                     let percent1 = (rawCh1Adjusted / 8388607.0) * 100.0 + userOffsetCh1;
-                                     let percent2 = (rawCh2Adjusted / 8388607.0) * 100.0 + userOffsetCh2;
-                                     const voltage3 = (rawCh3Adjusted / 8388607.0) * 5.0; // Tham chiếu 5V
-                                     let rpm3 = (voltage3 / 5.0) * 60000.0 + userOffsetCh3;
+                                    let angle = (rawCh0Adjusted / 8388607.0) * SENSOR_LIMIT_CH0 + userOffsetCh0;
+                                    let percent1 = (rawCh1Adjusted / 8388607.0) * SENSOR_LIMIT_CH1 + userOffsetCh1;
+                                    let percent2 = (rawCh2Adjusted / 8388607.0) * SENSOR_LIMIT_CH2 + userOffsetCh2;
+                                    const voltage3 = (rawCh3Adjusted / 8388607.0) * 5.0;
+                                    let rpm3 = (rawCh3Adjusted / 8388607.0) * SENSOR_LIMIT_CH3 + userOffsetCh3;
 
-                                     // Giới hạn giá trị trong khoảng hợp lệ của từng loại cảm biến
-                                     if (angle < 0) angle = 0; if (angle > 360) angle = 360;
-                                     if (percent1 < 0) percent1 = 0; if (percent1 > 100) percent1 = 100;
-                                     if (percent2 < 0) percent2 = 0; if (percent2 > 100) percent2 = 100;
-                                     if (rpm3 < 0) rpm3 = 0; if (rpm3 > 60000) rpm3 = 60000;
+                                    if (angle < 0) angle = 0; if (angle > SENSOR_LIMIT_CH0) angle = SENSOR_LIMIT_CH0;
+                                    if (percent1 < 0) percent1 = 0; if (percent1 > SENSOR_LIMIT_CH1) percent1 = SENSOR_LIMIT_CH1;
+                                    if (percent2 < 0) percent2 = 0; if (percent2 > SENSOR_LIMIT_CH2) percent2 = SENSOR_LIMIT_CH2;
+                                    if (rpm3 < 0) rpm3 = 0; if (rpm3 > SENSOR_LIMIT_CH3) rpm3 = SENSOR_LIMIT_CH3;
                                     
+                                    latestRotaryAngle = angle;
+                                    latestTailPercent = percent1;
+
                                     const limitFwd = (limitStatus & 0x01) !== 0;
                                     const limitRev = (limitStatus & 0x02) !== 0;
 
@@ -1769,7 +2378,6 @@
                                         limitRev: limitRev
                                     };
                                     
-                                    // 1. Lưu dữ liệu ở tần số 100Hz nếu đang ghi log
                                     if (isRecording) {
                                         const nowTime = Date.now();
                                         const elapsed = (nowTime - recordStartTime) / 1000;
@@ -1793,7 +2401,6 @@
                                         });
                                     }
 
-                                    // 2. Cập nhật giao diện (UI) ở tần số 50Hz (mỗi 2 gói tin), đồ thị ở tần số 10Hz (mỗi 10 gói tin)
                                     packetCount++;
                                     const updateChart = (packetCount % 10 === 0);
                                     if (packetCount % 2 === 0) {
@@ -1803,14 +2410,20 @@
                                             recordBtnText.innerHTML = `<span class="btn-icon">⏹️</span> Dừng (${recordedData.length} mẫu)`;
                                         }
                                     }
-                                } else {
-                                    console.warn("Lỗi checksum gói tin!");
-                                    errorCount++;
-                                    valErrorCount.innerText = errorCount;
-                                    errorBadge.style.display = 'flex';
+                                } else if (rxBuffer[1] === 0x56) {
+                                    // 2. Phân tích gói tin telemetry bộ điều khiển (52 bytes)
+                                    parseTelemetryPacket(rxBuffer.slice(0, 52));
+                                } else if (rxBuffer[1] === 0x57) {
+                                    // 3. Phân tích gói tin thông số cấu hình từ ESP32 (89 bytes)
+                                    parseParamsPacket(rxBuffer.slice(0, 89));
                                 }
-                                rxIndex = 0; // Reset tìm gói tin tiếp theo
+                            } else {
+                                console.warn("Lỗi checksum gói tin!");
+                                errorCount++;
+                                valErrorCount.innerText = errorCount;
+                                errorBadge.style.display = 'flex';
                             }
+                            rxIndex = 0;
                         }
                     }
                 }
@@ -1923,6 +2536,701 @@
             }
         }
 
+        // --- HÀM HELPER CHO BỘ ĐIỀU KHIỂN & TELEMETRY ---
+
+        function parseParamsPacket(buf) {
+            // Bỏ qua nếu người dùng đang nhập liệu (đang focus vào ô nhập hoặc select)
+            if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT')) {
+                return;
+            }
+            
+            // Bỏ qua nếu người dùng vừa bấm lưu cấu hình trong vòng 3 giây trước đó
+            if (Date.now() - lastReceivedParamsTime < 3000) {
+                return;
+            }
+            
+            const dataView = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+            
+            const depth_target = dataView.getFloat32(2, true);
+            const Kp = dataView.getFloat32(6, true);
+            const Ki = dataView.getFloat32(10, true);
+            const Kd = dataView.getFloat32(14, true);
+            const K1 = dataView.getFloat32(18, true);
+            const K2 = dataView.getFloat32(22, true);
+            const K = dataView.getFloat32(26, true);
+            const tau1 = dataView.getFloat32(30, true);
+            const L = dataView.getFloat32(34, true);
+            const alpha_manual = dataView.getFloat32(38, true);
+            const sp_amp = dataView.getFloat32(42, true);
+            const sp_freq = dataView.getFloat32(46, true);
+            const u_direct = dataView.getFloat32(50, true);
+            const offsetCh0_val = dataView.getFloat32(54, true);
+            const offsetCh1_val = dataView.getFloat32(58, true);
+            const userOffsetCh0_val = dataView.getFloat32(62, true);
+            const userOffsetCh1_val = dataView.getFloat32(66, true);
+            const fc_lift = dataView.getFloat32(70, true);
+            const fc_tail = dataView.getFloat32(74, true);
+            const fc_de = dataView.getFloat32(78, true);
+            const fc_ref = dataView.getFloat32(82, true);
+            const mode = dataView.getUint8(86);
+            const run_state = dataView.getUint8(87);
+            
+            // Điền các giá trị vào các ô cấu hình trên UI
+            document.getElementById('cfg-depth-target').value = depth_target.toFixed(1);
+            if (document.getElementById('val_depth_target')) document.getElementById('val_depth_target').innerText = depth_target.toFixed(1);
+            document.getElementById('cfg-Kp').value = Kp.toFixed(2);
+            document.getElementById('cfg-Ki').value = Ki.toFixed(2);
+            document.getElementById('cfg-Kd').value = Kd.toFixed(3);
+            document.getElementById('cfg-K1').value = K1.toFixed(2);
+            document.getElementById('cfg-K2').value = K2.toFixed(2);
+            document.getElementById('cfg-K').value = K.toFixed(2);
+            document.getElementById('cfg-tau1').value = tau1.toFixed(2);
+            document.getElementById('cfg-L').value = Math.round(L * 1000);
+            document.getElementById('cfg-alpha-manual').value = alpha_manual.toFixed(1);
+            if (document.getElementById('val_sp_ref')) document.getElementById('val_sp_ref').innerText = alpha_manual.toFixed(1);
+            document.getElementById('cfg-sp-amp').value = sp_amp.toFixed(1);
+            if (document.getElementById('val_sp_amp')) document.getElementById('val_sp_amp').innerText = sp_amp.toFixed(1);
+            document.getElementById('cfg-sp-freq').value = sp_freq.toFixed(2);
+            if (document.getElementById('val_sp_freq')) document.getElementById('val_sp_freq').innerText = sp_freq.toFixed(2);
+            document.getElementById('cfg-u-direct').value = u_direct.toFixed(1);
+            if (document.getElementById('val_u_direct')) document.getElementById('val_u_direct').innerText = u_direct.toFixed(2);
+            
+            document.getElementById('cfg-fc-lift').value = fc_lift.toFixed(1);
+            document.getElementById('cfg-fc-tail').value = fc_tail.toFixed(1);
+            document.getElementById('cfg-fc-de').value = fc_de.toFixed(1);
+            document.getElementById('cfg-fc-ref').value = fc_ref.toFixed(1);
+
+            const modeSelect = document.getElementById('cfg-mode');
+            if (parseInt(modeSelect.value) !== mode) {
+                modeSelect.value = mode;
+                toggleModeInputs();
+            }
+            
+            isSystemRunning = (run_state !== 0);
+            updateStartButtonUI();
+        }
+
+        let prevSetpoint = null;
+        let prevDotSetpoint = null;
+        let lastPacketTime = null;
+
+        function updateResponseTime(rtObj, sp, actual, mcuTime) {
+            if (rtObj.lastSp === null) rtObj.lastSp = sp;
+            if (Math.abs(sp - rtObj.lastSp) > 0.5) {
+                rtObj.startTime = mcuTime;
+                rtObj.isMeasuring = true;
+                rtObj.lastSp = sp;
+            }
+            const tolerance = Math.max(0.5, Math.abs(sp) * 0.02);
+            const currentError = Math.abs(sp - actual);
+            if (rtObj.isMeasuring) {
+                rtObj.settledTime = mcuTime - rtObj.startTime;
+                if (currentError <= tolerance) rtObj.isMeasuring = false;
+            } else if (currentError > tolerance * 2) {
+                rtObj.startTime = mcuTime;
+                rtObj.isMeasuring = true;
+            }
+        }
+
+        function updateTimeUI(elementId, rtObj) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            el.innerText = rtObj.settledTime.toFixed(2) + (rtObj.isMeasuring ? ' s...' : ' s');
+            if (rtObj.isMeasuring) {
+                el.style.color = '#f59e0b';
+            } else {
+                el.style.color = '#10b981';
+            }
+        }
+
+        function updateComponentCard(idBase, val) {
+            const valEl = document.getElementById(`val-${idBase}`);
+            const maxEl = document.getElementById(`max-${idBase}`);
+            if (valEl) valEl.innerText = val.toFixed(2);
+            if (Math.abs(val) > Math.abs(maxStats[idBase])) {
+                maxStats[idBase] = val;
+                if (maxEl) maxEl.innerText = val.toFixed(2);
+            }
+        }
+
+        async function toggleSystemStart() {
+            if (!serialPort || !serialWriter) {
+                alert("Vui lòng kết nối cổng COM trước!");
+                return;
+            }
+            isSystemRunning = !isSystemRunning;
+            updateStartButtonUI();
+            await sendControllerConfig();
+        }
+
+        function updateStartButtonUI() {
+            const btn = document.getElementById('cfg-btn-start');
+            if (!btn) return;
+            if (isSystemRunning) {
+                btn.style.background = '#ef4444';
+                btn.innerHTML = '🛑 Dừng (Stop)';
+            } else {
+                btn.style.background = '#10b981';
+                btn.innerHTML = '🟢 Bắt Đầu (Start)';
+            }
+        }
+
+        function pushChartPoint(chart, values, timeLabel = '') {
+            if (!chart) return;
+            if (timeLabel) {
+                chart.data.labels.shift();
+                chart.data.labels.push(timeLabel);
+            }
+            chart.data.datasets.forEach((dataset, index) => {
+                dataset.data.shift();
+                dataset.data.push(values[index] !== undefined ? values[index] : 0);
+            });
+        }
+
+        function parseTelemetryPacket(buf) {
+            const dataView = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+            
+            // Giải nén các trường floats từ gói tin nhị phân
+            const setpoint = dataView.getFloat32(2, true);
+            const liftingangle = dataView.getFloat32(6, true);
+            const y_pred = dataView.getFloat32(10, true);
+            const e = dataView.getFloat32(14, true);
+            const de = dataView.getFloat32(18, true);
+            const s = dataView.getFloat32(22, true);
+            const u = dataView.getFloat32(26, true);
+            const u_eq = dataView.getFloat32(30, true);
+            const u_sw = dataView.getFloat32(34, true);
+            const u_sw_i = dataView.getFloat32(38, true);
+            const estimate_depth = dataView.getFloat32(42, true);
+            const tailangle = dataView.getFloat32(46, true);
+            
+            // --- TÍNH TOÁN THỜI GIAN ĐÁP ỨNG ---
+            const nowSec = Date.now() / 1000.0;
+            let dt = 0.02;
+            if (lastPacketTime !== null) {
+                dt = nowSec - lastPacketTime;
+                if (dt <= 0 || dt > 1.0) dt = 0.02;
+            }
+            lastPacketTime = nowSec;
+
+            // Tính đạo hàm setpoint bằng phương pháp sai phân số
+            let dot_setpoint = 0.0;
+            let ddot_setpoint = 0.0;
+            if (prevSetpoint !== null) {
+                dot_setpoint = (setpoint - prevSetpoint) / dt;
+                if (prevDotSetpoint !== null) {
+                    ddot_setpoint = (dot_setpoint - prevDotSetpoint) / dt;
+                }
+                prevDotSetpoint = dot_setpoint;
+            }
+            prevSetpoint = setpoint;
+
+            // Cập nhật Response Time cho vòng sâu và vòng alpha
+            const mode = document.getElementById('cfg-mode').value;
+            const depth_target = parseFloat(document.getElementById('cfg-depth-target').value) || 0.0;
+            
+            updateResponseTime(depthRt, depth_target, estimate_depth, nowSec);
+            updateResponseTime(alphaRt, setpoint, liftingangle, nowSec);
+
+            // Cập nhật các thẻ thông số Response Time & lỗi
+            // --- Độ sâu ---
+            if (document.getElementById('val-depth-setpoint')) document.getElementById('val-depth-setpoint').innerText = depth_target.toFixed(1);
+            if (document.getElementById('val-depth-current')) document.getElementById('val-depth-current').innerText = estimate_depth.toFixed(1);
+            if (document.getElementById('val-depth-error')) document.getElementById('val-depth-error').innerText = (estimate_depth - depth_target).toFixed(2);
+            updateTimeUI('val-depth-time', depthRt);
+
+            // --- Alpha ---
+            if (document.getElementById('val-alpha-setpoint')) document.getElementById('val-alpha-setpoint').innerText = setpoint.toFixed(1);
+            if (document.getElementById('val-alpha-current')) document.getElementById('val-alpha-current').innerText = liftingangle.toFixed(1);
+            if (document.getElementById('val-alpha-error')) document.getElementById('val-alpha-error').innerText = (liftingangle - setpoint).toFixed(2);
+            if (document.getElementById('val-alpha-pred')) document.getElementById('val-alpha-pred').innerText = y_pred.toFixed(1);
+            updateTimeUI('val-alpha-time', alphaRt);
+
+            // --- TÍNH TOÁN THÀNH PHẦN MẶT TRƯỢT S (P, I, D) ---
+            const Kp = parseFloat(document.getElementById('cfg-Kp').value) || 0.0;
+            const Ki = parseFloat(document.getElementById('cfg-Ki').value) || 0.0;
+            const Kd = parseFloat(document.getElementById('cfg-Kd').value) || 0.0;
+            const K1 = parseFloat(document.getElementById('cfg-K1').value) || 0.0;
+            const K2 = parseFloat(document.getElementById('cfg-K2').value) || 0.0;
+            const K = parseFloat(document.getElementById('cfg-K').value) || 0.0;
+            const tau1 = parseFloat(document.getElementById('cfg-tau1').value) || 0.0;
+
+            const p_comp = Kp * e;
+            const d_comp = Kd * de;
+            const i_comp = s - p_comp - d_comp;
+
+            updateComponentCard('s-p', p_comp);
+            updateComponentCard('s-i', i_comp);
+            updateComponentCard('s-d', d_comp);
+
+            // --- TÍNH TOÁN THÀNH PHẦN TÍN HIỆU TƯƠNG ĐƯƠNG UEQ ---
+            const safe_tau1 = Math.abs(tau1) < 1e-4 ? 1e-4 : tau1;
+            const a1 = 1.0 / safe_tau1, b = (-K) / safe_tau1;
+            const safe_Kd = Math.abs(Kd) < 1e-4 ? (Kd >= 0 ? 1e-4 : -1e-4) : Kd;
+
+            let c_alpha = 0, c_ypred = 0, c_ref = 0, c_de = 0, c_e = 0;
+            if (Math.abs(b) > 1e-6) {
+                const inv_b = 1.0 / b;
+                c_ref = inv_b * ddot_setpoint;
+                c_de = inv_b * -(Kp / safe_Kd) * de;
+                c_e = inv_b * -(Ki / safe_Kd) * e;
+                c_alpha = u_eq - c_ref - c_de - c_e; // a2 * yp là 0
+            }
+
+            updateComponentCard('ueq-1', c_alpha);
+            updateComponentCard('ueq-2', c_ypred);
+            updateComponentCard('ueq-3', c_ref);
+            updateComponentCard('ueq-4', c_de);
+            updateComponentCard('ueq-5', c_e);
+
+            // --- TÍNH TOÁN THÀNH PHẦN TÍN HIỆU CHUYỂN MẠCH USW ---
+            let c_usw_prop = 0, c_usw_int = 0;
+            const b_Kd = b * safe_Kd;
+            if (Math.abs(b_Kd) > 1e-6) {
+                const inv_b_Kd = 1.0 / b_Kd;
+                c_usw_int = inv_b_Kd * u_sw_i;
+                c_usw_prop = u_sw - c_usw_int;
+            }
+
+            updateComponentCard('usw-1', c_usw_prop);
+            updateComponentCard('usw-2', c_usw_int);
+
+            // --- CẬP NHẬT BIỂU ĐỒ REALTIME ---
+            const raw_lift = latestRotaryAngle || liftingangle;
+            const raw_tail = latestTailPercent || tailangle;
+            const displayPredDepth = y_pred * 1.1 + tailangle * 2.0;
+
+            const nowTime = new Date();
+            const timeStr = nowTime.toLocaleTimeString([], { hour12: false, second: '2-digit' }) + '.' + Math.floor(nowTime.getMilliseconds() / 100);
+
+            pushChartPoint(chartDepth, [depth_target, estimate_depth, displayPredDepth], timeStr);
+            pushChartPoint(chartAlpha, [setpoint, liftingangle, y_pred], timeStr);
+            pushChartPoint(chartControl, [u], timeStr);
+            pushChartPoint(chartSliding, [s], timeStr);
+            pushChartPoint(chartSComponents, [p_comp, i_comp, d_comp], timeStr);
+            pushChartPoint(chartUeq, [u_eq], timeStr);
+            pushChartPoint(chartUeqComponents, [c_alpha, c_ypred, c_ref, c_de, c_e], timeStr);
+            pushChartPoint(chartUsw, [u_sw], timeStr);
+            pushChartPoint(chartUswComponents, [c_usw_prop, c_usw_int], timeStr);
+            pushChartPoint(chartLifting, [raw_lift, liftingangle], timeStr);
+            pushChartPoint(chartTailboard, [raw_tail, tailangle], timeStr);
+
+            // Cập nhật tất cả biểu đồ (Giới hạn tốc độ vẽ - Throttling)
+            ctrlUpdateCounter++;
+            if (ctrlUpdateCounter >= 10) {
+                const allCharts = [
+                    chartDepth, chartAlpha, chartControl, chartSliding, chartSComponents,
+                    chartUeq, chartUeqComponents, chartUsw, chartUswComponents, chartLifting, chartTailboard
+                ];
+                allCharts.forEach(c => {
+                    if (c) c.update('none');
+                });
+                ctrlUpdateCounter = 0;
+            }
+        }
+
+        function initControllerChart() {
+            try {
+                console.log("Starting initControllerChart...");
+                Chart.defaults.font.family = "'Outfit', sans-serif";
+                Chart.defaults.elements.point.radius = 0;
+                Chart.defaults.elements.line.borderWidth = 2;
+
+                const commonOptions = {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    scales: {
+                        x: {
+                            display: true,
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.03)'
+                            },
+                            ticks: {
+                                color: '#64748b',
+                                font: { family: 'Outfit', size: 9 },
+                                maxTicksLimit: 5
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)'
+                            },
+                            ticks: {
+                                color: '#94a3b8',
+                                callback: function(value) {
+                                    return Number(value).toFixed(2);
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#cbd5e1',
+                                usePointStyle: true,
+                                pointStyle: 'line',
+                                boxWidth: 20,
+                                font: { size: 10 }
+                            }
+                        }
+                    }
+                };
+
+                // 1. Chart Độ Sâu
+                console.log("Initializing chartDepth...");
+                const ctxDepth = document.getElementById('chartDepth').getContext('2d');
+                chartDepth = new Chart(ctxDepth, {
+                    type: 'line',
+                    data: {
+                        labels: Array(MAX_CTRL_CHART_POINTS).fill(''),
+                        datasets: [
+                            { label: 'Depth Target (mm)', borderColor: '#94a3b8', borderDash: [5, 5], data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: 'Est. Depth (mm)', borderColor: '#10b981', data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: 'Pred. Depth (mm)', borderColor: '#3b82f6', borderDash: [2, 2], data: Array(MAX_CTRL_CHART_POINTS).fill(0) }
+                        ]
+                    },
+                    options: commonOptions
+                });
+
+                // 2. Chart Alpha
+                console.log("Initializing chartAlpha...");
+                const ctxAlpha = document.getElementById('chartAlpha').getContext('2d');
+                chartAlpha = new Chart(ctxAlpha, {
+                    type: 'line',
+                    data: {
+                        labels: Array(MAX_CTRL_CHART_POINTS).fill(''),
+                        datasets: [
+                            { label: 'Alpha Ref (deg)', borderColor: '#94a3b8', borderDash: [5, 5], data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: 'Actual Alpha (deg)', borderColor: '#ef4444', data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: 'Pred. Alpha (deg)', borderColor: '#3b82f6', borderDash: [2, 2], data: Array(MAX_CTRL_CHART_POINTS).fill(0) }
+                        ]
+                    },
+                    options: commonOptions
+                });
+
+                // 3. Chart Control
+                console.log("Initializing chartControl...");
+                const ctxControl = document.getElementById('chartControl').getContext('2d');
+                chartControl = new Chart(ctxControl, {
+                    type: 'line',
+                    data: {
+                        labels: Array(MAX_CTRL_CHART_POINTS).fill(''),
+                        datasets: [{ label: 'Điều khiển (u)', borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.1)', fill: true, data: Array(MAX_CTRL_CHART_POINTS).fill(0) }]
+                    },
+                    options: commonOptions
+                });
+
+                // 4. Chart Sliding s
+                console.log("Initializing chartSliding...");
+                const ctxSliding = document.getElementById('chartSliding').getContext('2d');
+                chartSliding = new Chart(ctxSliding, {
+                    type: 'line',
+                    data: {
+                        labels: Array(MAX_CTRL_CHART_POINTS).fill(''),
+                        datasets: [{ label: 'Mặt trượt (s)', borderColor: '#f59e0b', data: Array(MAX_CTRL_CHART_POINTS).fill(0) }]
+                    },
+                    options: commonOptions
+                });
+
+                // 5. Chart S Components
+                console.log("Initializing chartSComponents...");
+                const ctxSComp = document.getElementById('chartSComponents').getContext('2d');
+                chartSComponents = new Chart(ctxSComp, {
+                    type: 'line',
+                    data: {
+                        labels: Array(MAX_CTRL_CHART_POINTS).fill(''),
+                        datasets: [
+                            { label: 'P (Kp · e)', borderColor: '#ef4444', data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: 'I (Ki · ∫e)', borderColor: '#3b82f6', data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: 'D (Kd · ė)', borderColor: '#10b981', data: Array(MAX_CTRL_CHART_POINTS).fill(0) }
+                        ]
+                    },
+                    options: commonOptions
+                });
+
+                // 6. Chart u_eq
+                console.log("Initializing chartUeq...");
+                const ctxUeq = document.getElementById('chartUeq').getContext('2d');
+                chartUeq = new Chart(ctxUeq, {
+                    type: 'line',
+                    data: {
+                        labels: Array(MAX_CTRL_CHART_POINTS).fill(''),
+                        datasets: [{ label: 'u_eq', borderColor: '#8b5cf6', data: Array(MAX_CTRL_CHART_POINTS).fill(0) }]
+                    },
+                    options: commonOptions
+                });
+
+                // 7. Chart u_eq components
+                console.log("Initializing chartUeqComponents...");
+                const ctxUeqComp = document.getElementById('chartUeqComponents').getContext('2d');
+                chartUeqComponents = new Chart(ctxUeqComp, {
+                    type: 'line',
+                    data: {
+                        labels: Array(MAX_CTRL_CHART_POINTS).fill(''),
+                        datasets: [
+                            { label: 'a1·α̇ / b', borderColor: '#8b5cf6', data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: 'a2·yp / b', borderColor: '#f97316', data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: 'α̈_ref / b', borderColor: '#14b8a6', data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: '-(Kp/Kd)·de / b', borderColor: '#ef4444', borderDash: [3, 3], data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: '-(Ki/Kd)·e / b', borderColor: '#3b82f6', borderDash: [3, 3], data: Array(MAX_CTRL_CHART_POINTS).fill(0) }
+                        ]
+                    },
+                    options: commonOptions
+                });
+
+                // 8. Chart u_sw
+                console.log("Initializing chartUsw...");
+                const ctxUsw = document.getElementById('chartUsw').getContext('2d');
+                chartUsw = new Chart(ctxUsw, {
+                    type: 'line',
+                    data: {
+                        labels: Array(MAX_CTRL_CHART_POINTS).fill(''),
+                        datasets: [{ label: 'u_sw', borderColor: '#ec4899', data: Array(MAX_CTRL_CHART_POINTS).fill(0) }]
+                    },
+                    options: commonOptions
+                });
+
+                // 9. Chart u_sw components
+                console.log("Initializing chartUswComponents...");
+                const ctxUswComp = document.getElementById('chartUswComponents').getContext('2d');
+                chartUswComponents = new Chart(ctxUswComp, {
+                    type: 'line',
+                    data: {
+                        labels: Array(MAX_CTRL_CHART_POINTS).fill(''),
+                        datasets: [
+                            { label: '-k1·√|s|·sgn(s)', borderColor: '#f43f5e', data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: '∫ u_sw dt', borderColor: '#0ea5e9', data: Array(MAX_CTRL_CHART_POINTS).fill(0) }
+                        ]
+                    },
+                    options: commonOptions
+                });
+
+                // 10. Chart Lifting
+                console.log("Initializing chartLifting...");
+                const ctxLifting = document.getElementById('chartLifting').getContext('2d');
+                chartLifting = new Chart(ctxLifting, {
+                    type: 'line',
+                    data: {
+                        labels: Array(MAX_CTRL_CHART_POINTS).fill(''),
+                        datasets: [
+                            { label: 'Lifting Raw', borderColor: '#94a3b8', borderDash: [2, 2], data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: 'Lifting Filter', borderColor: '#8b5cf6', data: Array(MAX_CTRL_CHART_POINTS).fill(0) }
+                        ]
+                    },
+                    options: commonOptions
+                });
+
+                // 11. Chart Tailboard
+                console.log("Initializing chartTailboard...");
+                const ctxTailboard = document.getElementById('chartTailboard').getContext('2d');
+                chartTailboard = new Chart(ctxTailboard, {
+                    type: 'line',
+                    data: {
+                        labels: Array(MAX_CTRL_CHART_POINTS).fill(''),
+                        datasets: [
+                            { label: 'Tailboard Raw', borderColor: '#94a3b8', borderDash: [2, 2], data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: 'Tailboard Filter', borderColor: '#10b981', data: Array(MAX_CTRL_CHART_POINTS).fill(0) }
+                        ]
+                    },
+                    options: commonOptions
+                });
+
+                controllerChart = true;
+                console.log("initControllerChart completed successfully.");
+            } catch (e) {
+                console.error("CRITICAL ERROR in initControllerChart:", e);
+                alert("Lỗi khởi tạo biểu đồ: " + e.message);
+            }
+        }
+
+        function toggleModeInputs() {
+            const mode = document.getElementById('cfg-mode').value;
+            
+            document.getElementById('grp-depth-target').style.display = 'none';
+            document.getElementById('grp-alpha-manual').style.display = 'none';
+            document.getElementById('grp-wave-params').style.display = 'none';
+            document.getElementById('grp-direct-u').style.display = 'none';
+            
+            if (mode === '0') {
+                document.getElementById('grp-depth-target').style.display = 'flex';
+            } else if (mode === '1') {
+                document.getElementById('grp-alpha-manual').style.display = 'flex';
+            } else if (mode === '2' || mode === '3') {
+                document.getElementById('grp-alpha-manual').style.display = 'flex';
+                document.getElementById('grp-wave-params').style.display = 'flex';
+            } else if (mode === '4') {
+                document.getElementById('grp-direct-u').style.display = 'flex';
+            }
+
+            const depthSection = document.getElementById('depth-section');
+            if (depthSection) {
+                if (mode === '0') {
+                    depthSection.style.display = 'flex';
+                } else {
+                    depthSection.style.display = 'none';
+                }
+            }
+        }
+
+        function updateChartHistory(seconds) {
+            const sec = parseFloat(seconds) || 1.0;
+            const newPoints = Math.round(sec * 50); // 50Hz = 50 points per second
+            
+            // Cập nhật text hiển thị thời lượng vẽ
+            document.getElementById('val_chart_history').innerText = sec.toFixed(1) + 's';
+            
+            if (newPoints === MAX_CTRL_CHART_POINTS) return;
+            
+            const oldPoints = MAX_CTRL_CHART_POINTS;
+            MAX_CTRL_CHART_POINTS = newPoints;
+            
+            // Danh sách tất cả biểu đồ của Controller
+            const allCharts = [
+                chartDepth, chartAlpha, chartControl, chartSliding, chartSComponents,
+                chartUeq, chartUeqComponents, chartUsw, chartUswComponents, chartLifting, chartTailboard
+            ];
+            
+            allCharts.forEach(chart => {
+                if (!chart) return;
+                
+                // Cập nhật mảng labels
+                let labels = chart.data.labels;
+                if (newPoints > oldPoints) {
+                    const diff = newPoints - oldPoints;
+                    labels.unshift(...Array(diff).fill(''));
+                } else {
+                    labels.splice(0, oldPoints - newPoints);
+                }
+                
+                // Cập nhật dữ liệu cho từng dataset
+                chart.data.datasets.forEach(dataset => {
+                    let data = dataset.data;
+                    if (newPoints > oldPoints) {
+                        const diff = newPoints - oldPoints;
+                        data.unshift(...Array(diff).fill(0));
+                    } else {
+                        data.splice(0, oldPoints - newPoints);
+                    }
+                });
+                
+                chart.update('none');
+            });
+        }
+
+        async function sendControllerConfig() {
+            // Chặn cập nhật ngược từ ESP32 trong 3 giây tiếp theo
+            lastReceivedParamsTime = Date.now();
+            
+            if (!serialPort || !serialWriter) {
+                alert("Vui lòng kết nối cổng COM trước!");
+                return;
+            }
+            
+            try {
+                const depth_target = parseFloat(document.getElementById('cfg-depth-target').value) || 0.0;
+                const Kp = parseFloat(document.getElementById('cfg-Kp').value) || 0.0;
+                const Ki = parseFloat(document.getElementById('cfg-Ki').value) || 0.0;
+                const Kd = parseFloat(document.getElementById('cfg-Kd').value) || 0.0;
+                const K1 = parseFloat(document.getElementById('cfg-K1').value) || 0.0;
+                const K2 = parseFloat(document.getElementById('cfg-K2').value) || 0.0;
+                const K = parseFloat(document.getElementById('cfg-K').value) || 0.0;
+                const tau1 = parseFloat(document.getElementById('cfg-tau1').value) || 0.0;
+                const L = (parseFloat(document.getElementById('cfg-L').value) || 0.0) / 1000.0;
+                const alpha_manual = parseFloat(document.getElementById('cfg-alpha-manual').value) || 0.0;
+                const sp_amp = parseFloat(document.getElementById('cfg-sp-amp').value) || 0.0;
+                const sp_freq = parseFloat(document.getElementById('cfg-sp-freq').value) || 0.0;
+                const u_direct = parseFloat(document.getElementById('cfg-u-direct').value) || 0.0;
+                const mode = parseInt(document.getElementById('cfg-mode').value);
+                const run_state = isSystemRunning ? 1 : 0;
+                
+                const fc_lift = parseFloat(document.getElementById('cfg-fc-lift').value) || 10.0;
+                const fc_tail = parseFloat(document.getElementById('cfg-fc-tail').value) || 10.0;
+                const fc_de = parseFloat(document.getElementById('cfg-fc-de').value) || 10.0;
+                const fc_ref = parseFloat(document.getElementById('cfg-fc-ref').value) || 8.0;
+
+                // Đóng gói cấu hình nhị phân (86 bytes)
+                const buffer = new ArrayBuffer(86);
+                const view = new DataView(buffer);
+                
+                view.setFloat32(0, depth_target, true);
+                view.setFloat32(4, Kp, true);
+                view.setFloat32(8, Ki, true);
+                view.setFloat32(12, Kd, true);
+                view.setFloat32(16, K1, true);
+                view.setFloat32(20, K2, true);
+                view.setFloat32(24, K, true);
+                view.setFloat32(28, tau1, true);
+                view.setFloat32(32, L, true);
+                view.setFloat32(36, alpha_manual, true);
+                view.setFloat32(40, sp_amp, true);
+                view.setFloat32(44, sp_freq, true);
+                view.setFloat32(48, u_direct, true);
+                view.setFloat32(52, offsetCh0, true);
+                view.setFloat32(56, offsetCh1, true);
+                view.setFloat32(60, userOffsetCh0, true);
+                view.setFloat32(64, userOffsetCh1, true);
+                view.setFloat32(68, fc_lift, true);
+                view.setFloat32(72, fc_tail, true);
+                view.setFloat32(76, fc_de, true);
+                view.setFloat32(80, fc_ref, true);
+                view.setUint8(84, mode);
+                view.setUint8(85, run_state);
+                
+                // Tính Checksum
+                const dataBytes = new Uint8Array(buffer);
+                let sum = 0x5B;
+                for (let i = 0; i < dataBytes.length; i++) {
+                    sum += dataBytes[i];
+                }
+                const checksum = sum & 0xFF;
+                
+                // Đóng gói đầy đủ 89 bytes
+                const packet = new Uint8Array(89);
+                packet[0] = 0x5B; // Start marker
+                packet.set(dataBytes, 1);
+                packet[87] = checksum;
+                packet[88] = 0xA5; // End marker
+                
+                await serialWriter.write(packet);
+                console.log("Đã gửi gói tin cấu hình bộ điều khiển!");
+                showToast("Đã gửi & áp dụng cấu hình thành công!");
+            } catch (e) {
+                console.error("Lỗi khi gửi cấu hình:", e);
+                alert("Lỗi khi gửi gói tin cấu hình!");
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.createElement('div');
+            toast.innerText = msg;
+            toast.style.position = 'fixed';
+            toast.style.bottom = '2rem';
+            toast.style.right = '2rem';
+            toast.style.background = 'linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-purple) 100%)';
+            toast.style.color = '#fff';
+            toast.style.padding = '0.75rem 1.5rem';
+            toast.style.borderRadius = '8px';
+            toast.style.fontWeight = 'bold';
+            toast.style.boxShadow = '0 4px 15px rgba(0,0,0,0.3)';
+            toast.style.zIndex = '9999';
+            toast.style.opacity = '0';
+            toast.style.transition = 'opacity 0.3s, transform 0.3s';
+            toast.style.transform = 'translateY(10px)';
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.opacity = '1';
+                toast.style.transform = 'translateY(0)';
+            }, 50);
+            
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+
         // Thiết lập chiều quay của động cơ
         function setDirection(dir) {
             motorDirection = dir;
@@ -1975,6 +3283,8 @@
             }
         }
 
+        let offsetSyncTimeout = null;
+
         // Hàm thiết lập mốc 0 cho cảm biến
         function setZero(channel) {
             if (channel === 0) {
@@ -1995,6 +3305,11 @@
                 updateResetButtonVisibility(3);
             }
             console.log(`Đã lưu mốc 0 cho kênh ${channel}: Offset =`, localStorage.getItem(`offsetCh${channel}`));
+            
+            // Tự động đồng bộ xuống ESP32 nếu đang kết nối
+            if (serialPort && serialWriter) {
+                sendControllerConfig();
+            }
         }
 
         // Hàm khôi phục lại mặc định (xóa mốc 0)
@@ -2017,6 +3332,11 @@
                 updateResetButtonVisibility(3);
             }
             console.log(`Đã xóa mốc 0 cho kênh ${channel}`);
+            
+            // Tự động đồng bộ xuống ESP32 nếu đang kết nối
+            if (serialPort && serialWriter) {
+                sendControllerConfig();
+            }
         }
 
         // Cập nhật ẩn/hiện nút Reset nếu có offset khác 0
@@ -2055,6 +3375,14 @@
                 userOffsetCh3 = numVal;
                 localStorage.setItem('userOffsetCh3', userOffsetCh3);
             }
+
+            // Tự động đồng bộ xuống ESP32 (dùng debounce để tránh gửi dồn dập khi đang gõ)
+            if (serialPort && serialWriter) {
+                clearTimeout(offsetSyncTimeout);
+                offsetSyncTimeout = setTimeout(() => {
+                    sendControllerConfig();
+                }, 500);
+            }
         }
 
         // Cập nhật dữ liệu đồ thị dựa trên chế độ xem được chọn
@@ -2063,11 +3391,11 @@
             
             const mode = chartSelect.value;
             if (mode === 'all') {
-                // Hiển thị tất cả dạng %, cần chuẩn hóa CH0 (chia 3.6) và CH3 (chia 600)
-                realtimeChart.data.datasets[0].data = chartDataCh0.map(v => v / 3.6);
-                realtimeChart.data.datasets[1].data = chartDataCh1;
-                realtimeChart.data.datasets[2].data = chartDataCh2;
-                realtimeChart.data.datasets[3].data = chartDataCh3.map(v => v / 600.0);
+                                // Hiển thị tất cả dạng %, chuẩn hóa theo giới hạn cảm biến tương ứng
+                                realtimeChart.data.datasets[0].data = chartDataCh0.map(v => (v / SENSOR_LIMIT_CH0) * 100.0);
+                                realtimeChart.data.datasets[1].data = chartDataCh1.map(v => (v / SENSOR_LIMIT_CH1) * 100.0);
+                                realtimeChart.data.datasets[2].data = chartDataCh2.map(v => (v / SENSOR_LIMIT_CH2) * 100.0);
+                                realtimeChart.data.datasets[3].data = chartDataCh3.map(v => (v / SENSOR_LIMIT_CH3) * 100.0);
             } else {
                 realtimeChart.data.datasets[0].data = chartDataCh0;
                 realtimeChart.data.datasets[1].data = chartDataCh1;
@@ -2192,13 +3520,13 @@
                     realtimeChart.data.datasets[0].hidden = false;
                     realtimeChart.data.datasets[0].label = 'Góc Tay Nâng CH0 (Chuẩn hóa %)';
                     realtimeChart.data.datasets[1].hidden = false;
-                    realtimeChart.data.datasets[1].label = 'Tấm Chắn Bùn CH1 (%)';
+                    realtimeChart.data.datasets[1].label = 'Tấm Chắn Bùn CH1 (Chuẩn hóa %)';
                     realtimeChart.data.datasets[2].hidden = false;
                     realtimeChart.data.datasets[2].label = 'Độ Sâu Cày CH2 (%)';
                     realtimeChart.data.datasets[3].hidden = false;
                     realtimeChart.data.datasets[3].label = 'Vòng Tua CH3 (Chuẩn hóa %)';
                 } else if (mode === 'ch0') {
-                    realtimeChart.options.scales.y.max = 360;
+                    realtimeChart.options.scales.y.max = SENSOR_LIMIT_CH0;
                     realtimeChart.options.scales.y.title.text = 'Góc quay (độ)';
                     
                     realtimeChart.data.datasets[0].hidden = false;
@@ -2207,17 +3535,17 @@
                     realtimeChart.data.datasets[2].hidden = true;
                     realtimeChart.data.datasets[3].hidden = true;
                 } else if (mode === 'ch1_ch2') {
-                    realtimeChart.options.scales.y.max = 100;
-                    realtimeChart.options.scales.y.title.text = 'Tỷ lệ phần trăm (%)';
+                    realtimeChart.options.scales.y.max = Math.max(SENSOR_LIMIT_CH1, SENSOR_LIMIT_CH2);
+                    realtimeChart.options.scales.y.title.text = 'Giá trị vật lý';
                     
                     realtimeChart.data.datasets[0].hidden = true;
                     realtimeChart.data.datasets[1].hidden = false;
-                    realtimeChart.data.datasets[1].label = 'Tấm Chắn Bùn CH1 (%)';
+                    realtimeChart.data.datasets[1].label = 'Tấm Chắn Bùn CH1 (độ)';
                     realtimeChart.data.datasets[2].hidden = false;
                     realtimeChart.data.datasets[2].label = 'Độ Sâu Cày CH2 (%)';
                     realtimeChart.data.datasets[3].hidden = true;
                 } else if (mode === 'ch3') {
-                    realtimeChart.options.scales.y.max = 60000;
+                    realtimeChart.options.scales.y.max = SENSOR_LIMIT_CH3;
                     realtimeChart.options.scales.y.title.text = 'Tốc độ quay (RPM)';
                     
                     realtimeChart.data.datasets[0].hidden = true;
@@ -2765,10 +4093,66 @@
             if (name === 'dashboard') {
                 document.getElementById('tab-dashboard').classList.add('active');
                 document.getElementById('content-dashboard').classList.add('active');
+                
+                // Khi chuyển sang tab Giám Sát Realtime:
+                // 1. Tự động dừng bộ điều khiển tự động PID-SMC nếu đang chạy
+                if (isSystemRunning) {
+                    isSystemRunning = false;
+                    updateStartButtonUI();
+                    if (serialPort && serialWriter) {
+                        sendControllerConfig();
+                    }
+                }
+                
+                // 2. Mở khóa thanh điều khiển động cơ bằng tay
+                if (serialPort && serialWriter) {
+                    motorCtrlSlider.removeAttribute('disabled');
+                    btnDirFwd.removeAttribute('disabled');
+                    btnDirRev.removeAttribute('disabled');
+                    btnMotorToggleEn.removeAttribute('disabled');
+                }
             } else if (name === 'simulator') {
                 document.getElementById('tab-simulator').classList.add('active');
                 document.getElementById('content-simulator').classList.add('active');
                 setTimeout(resizeSimCanvas, 50);
+                
+                // Vô hiệu hóa điều khiển bằng tay
+                if (motorEnabled) {
+                    motorEnabled = false;
+                    updateMotorEnableUI();
+                    if (serialPort && serialWriter) {
+                        sendMotorSpeed(0);
+                    }
+                }
+                motorCtrlSlider.setAttribute('disabled', 'true');
+                btnDirFwd.setAttribute('disabled', 'true');
+                btnDirRev.setAttribute('disabled', 'true');
+                btnMotorToggleEn.setAttribute('disabled', 'true');
+            } else if (name === 'controller') {
+                try {
+                    document.getElementById('tab-controller').classList.add('active');
+                    document.getElementById('content-controller').classList.add('active');
+                    if (!controllerChart) {
+                        initControllerChart();
+                    }
+                    
+                    // Khi chuyển sang tab Bộ Điều Khiển PID-SMC:
+                    // 1. Dừng động cơ thủ công và khóa các cụm điều khiển bằng tay lại
+                    if (motorEnabled) {
+                        motorEnabled = false;
+                        updateMotorEnableUI();
+                        if (serialPort && serialWriter) {
+                            sendMotorSpeed(0);
+                        }
+                    }
+                    motorCtrlSlider.setAttribute('disabled', 'true');
+                    btnDirFwd.setAttribute('disabled', 'true');
+                    btnDirRev.setAttribute('disabled', 'true');
+                    btnMotorToggleEn.setAttribute('disabled', 'true');
+                } catch (e) {
+                    console.error("Lỗi khi chuyển tab Bộ điều khiển:", e);
+                    alert("Lỗi khi chuyển tab Bộ điều khiển: " + e.message);
+                }
             }
         }
 
@@ -2778,6 +4162,7 @@
             initCalibrationUI();
             initChart();
             initSimulator();
+            toggleModeInputs(); // Khởi tạo hiển thị các ô nhập liệu tùy theo Mode
             motorCtrlSlider.addEventListener('input', handleSliderInput);
         });
     </script>

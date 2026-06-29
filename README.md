@@ -42,6 +42,18 @@ Hệ thống thu thập dữ liệu cảm biến chính xác cao (tần số l�
 
 ---
 
+## 📁 Cấu Trúc Mã Nguồn ESP32 (Firmware Directory Structure)
+
+Mã nguồn C++ trên ESP32 đã được phân tách từ một file lớn duy nhất thành các module nhỏ giúp dễ dàng bảo trì và phát triển:
+- **`src/config.h`**: Định nghĩa phần cứng, cấu hình chân GPIO, dải PWM, đảo chiều cảm biến và khai báo đối tượng ADS1220 dùng chung.
+- **`src/serial_packets.h`**: Chứa cấu trúc các gói tin giao tiếp nhị phân (`SensorPacket`, `ControllerTelemetryPacket`, `ControllerParamsPacket`, `ControllerConfigPacket`) cùng các hàm tính toán checksum gói.
+- **`src/filters.h`**: Chứa định nghĩa các bộ lọc số xử lý tín hiệu: bộ lọc thông thấp bậc 2 (`LPF2ndOrder`), bộ lọc trung vị khử nhiễu gai (`MedianFilter`), và bộ lọc tạo quỹ đạo trơn tham chiếu (`ReferenceFilter`).
+- **`src/model.h` & `src/model.cpp`**: Mô hình toán quán tính trễ bậc 1 (`FirstOrderModel`) dùng trong thuật toán Smith Predictor của bộ điều khiển.
+- **`src/controller.h` & `src/controller.cpp`**: Khai báo và định nghĩa thuật toán điều khiển PID-SMC chính (`runController()`), hàm truyền động phần cứng (`driveActuator()`), hàm ước lượng hình học cày xới và phân bổ các biến điều khiển.
+- **`src/main.cpp`**: Điểm khởi tạo hệ thống, đăng ký các chân ngắt ngoài (limit switches ISRs), tạo Mutex và khởi tạo 2 tác vụ FreeRTOS song song đa nhân (`SensorReadTask` và `SerialCommTask`).
+
+---
+
 ## 📊 Bản Đồ Kênh Cảm Biến & Quy Đổi Vật Lý
 
 Tất cả 4 kênh ADC đều được cấu hình ở chế độ đọc **Single-Ended (Đơn cực)** với điện áp tham chiếu ngoại **VREF = AVDD = 5V**:
@@ -66,8 +78,8 @@ Tần số gửi: **100Hz** (mỗi 10ms). Cấu trúc của một gói tin bao g
 
 | Vị trí Byte | Kiểu dữ liệu | Tên trường | Ý nghĩa | Giá trị |
 | :--- | :--- | :--- | :--- | :--- |
-| `0` | `uint8_t` | Header 1 | Nhận diện bắt đầu gói | `0xAA` |
-| `1` | `uint8_t` | Header 2 | Nhận diện bắt đầu gói | `0x55` |
+| `0` | `uint8_t` | Header 1 | Nhận diện bắt đầu gói | `0x55` (Start Marker cảm biến) |
+| `1` | `uint8_t` | Header 2 | Nhận diện bắt đầu gói | `0x55` (Start Marker cảm biến) |
 | `2 - 5` | `int32_t` | ch0 | Giá trị raw ADC Kênh 0 | 0 đến 8,388,607 (24-bit) |
 | `6 - 9` | `int32_t` | ch1 | Giá trị raw ADC Kênh 1 | 0 đến 8,388,607 (24-bit) |
 | `10 - 13` | `int32_t` | ch2 | Giá trị raw ADC Kênh 2 | 0 đến 8,388,607 (24-bit) |
@@ -95,12 +107,21 @@ Gửi đi khi người dùng thay đổi giá trị thanh trượt hoặc chiề
   - Kim chỉ thị góc quay WDD35D chuyển động mượt mà.
   - Thanh tiến trình trực quan cho 2 cảm biến Linear (Tailboard & Depth).
   - Vòng tua máy RPM đo vận tốc động cơ kèm hiển thị điện áp thực tế.
-- **Đồ thị thời gian thực (Real-time Graph)**: Tích hợp thư viện Chart.js hiển thị diễn biến dữ liệu của các kênh dưới dạng biểu đồ đường. Có bộ lọc chuyển đổi linh hoạt: xem đồng thời tất cả các kênh (dưới dạng phần trăm chuẩn hóa 0-100%) hoặc xem chi tiết riêng lẻ từng kênh (theo đơn vị góc độ, % hoặc RPM thực tế).
-- **Tần số tối ưu**: Dữ liệu cảm biến được truyền nhận và xử lý ngầm ở tần số **100Hz**. Giao diện các chỉ số hiển thị (kim quay, thanh tiến trình, số hiển thị) được vẽ lại ở tần số cao **50Hz** (mỗi 2 gói tin) để tạo ra phản hồi chuyển động tức thời, mượt mà như analog. Đồng thời, biểu đồ Chart.js được giới hạn vẽ lại ở tần số **10Hz** (mỗi 10 gói tin) để tối ưu hóa CPU cho máy tính.
 - **Ghi dữ liệu (Data Logging)**: Hỗ trợ ghi dữ liệu thực tế ở tần số **100Hz** trực tiếp sang bộ nhớ đệm, sau đó xuất ra file **CSV** để phân tích chuyên sâu (có hiển thị thời gian trôi qua chính xác dạng mili-giây).
 - **Thống kê lỗi**: Đếm và hiển thị trực quan số lượng gói tin bị lỗi checksum (nếu có nhiễu trên đường truyền UART).
 - **Cân chỉnh điểm 0 (Zero Calibration)**: Tích hợp nút **Set 0** và **Reset** cho từng kênh cảm biến. Khi nhấp **Set 0**, hệ thống sẽ lấy giá trị hiện tại làm mốc 0 vật lý và lưu trữ vào `localStorage` của trình duyệt để tự động áp dụng trong các lần chạy sau. Nút **Reset** dùng để xóa mốc hiệu chuẩn và trở về mặc định.
 - **Điều khiển Động cơ**: Thanh gạt (Slider) tích hợp chuyển sắc neon đỏ-cam giúp tinh chỉnh chu kỳ nhiệm vụ PWM (0-255) cho ESP32.
+
+### 🎛️ Phân Hệ Chẩn Đoán & Điều Khiển PID-SMC
+Tab **Bộ điều khiển PID-SMC** tích hợp hệ thống chẩn đoán nâng cao với giao diện đồng bộ đầy đủ từ `MonitorControl.html`:
+- **Giao diện cấu hình tham số động**: Sử dụng các thanh trượt range inputs điều chỉnh thông số hoạt động trực quan kèm giá trị hiển thị thời gian thực (độ sâu mục tiêu, góc thủ công, biên độ/tần số xung vuông và hình sin, điện áp trực tiếp).
+- **Phân rã thành phần điều khiển u & s**:
+  - Tự động tách mặt trượt $s$ thành các thành phần tỉ lệ $P$ ($K_p \cdot e$), tích phân $I$ ($K_i \cdot \dots$), và vi phân $D$ ($K_d \cdot \dot{e}$).
+  - Sử dụng phương pháp sai phân số trên frontend để tìm các đạo hàm bậc cao của setpoint đã lọc, từ đó phân rã chính xác tín hiệu tương đương $u_{eq}$ thành các thành phần nhỏ ($\ddot{\alpha}_{ref}/b$, v.v.) và tín hiệu chuyển mạch $u_{sw}$ thành dạng tỉ lệ và tích phân của STA mà không cần cập nhật firmware ESP32.
+- **Hệ thống 11 Biểu đồ chẩn đoán Realtime**:
+  - Gồm 11 canvas riêng biệt vẽ liên tục: Đáp ứng độ sâu, Đáp ứng góc Alpha, Tổng tín hiệu điều khiển, Mặt trượt, Thành phần đóng góp mặt trượt, Tín hiệu tương đương, Thành phần tín hiệu tương đương, Tín hiệu chuyển mạch, Thành phần tín hiệu chuyển mạch, và các đồ thị so sánh tín hiệu Raw/Filter của Lifting và Tailboard.
+- **Giới hạn tốc độ vẽ (Throttling)**: Biểu đồ được giới hạn tần suất vẽ lại ở mức **5Hz - 10Hz** (mỗi 10 gói dữ liệu) giúp triệt tiêu hoàn toàn nghẽn luồng xử lý chính (main thread) và tối ưu CPU của máy tính trong khi giữ chuyển động dữ liệu trơn tru.
+- **Thời gian đáp ứng (Response Time)**: Tự động phát hiện và đo thời gian quá độ ổn định của góc Alpha và độ sâu mục tiêu thực tế kèm hiển thị trạng thái động chuyển màu.
 
 ---
 
