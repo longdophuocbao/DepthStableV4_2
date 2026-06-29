@@ -672,16 +672,257 @@
             box-shadow: 0 0 8px rgba(168, 85, 247, 0.3);
         }
 
-        .calib-btn-small.reset {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            color: var(--text-secondary);
-        }
-
         .calib-btn-small.reset:hover {
             background: rgba(255, 255, 255, 0.1);
             border-color: var(--text-primary);
             color: var(--text-primary);
+        }
+
+        /* Styles cho Tab Điều hướng */
+        .tabs-group {
+            display: flex;
+            gap: 0.5rem;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 0.25rem;
+            border-radius: 12px;
+            border: 1px solid var(--panel-border);
+            backdrop-filter: blur(8px);
+            margin-bottom: 2rem;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 0.6rem 1.5rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.3);
+        }
+
+        .tab-content {
+            display: none;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Styles cho Simulator */
+        .simulator-card {
+            grid-column: 1 / -1;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            min-height: 650px;
+        }
+        
+        @media (min-width: 900px) {
+            .simulator-card {
+                flex-direction: row;
+            }
+        }
+
+        .sim-canvas-wrapper {
+            flex: 1;
+            min-height: 500px;
+            background: #0b0f19;
+            border-radius: 16px;
+            border: 1px solid var(--panel-border);
+            overflow: hidden;
+            position: relative;
+            box-shadow: inset 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .sim-controls-panel {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 16px;
+            border: 1px solid var(--panel-border);
+            padding: 1.25rem;
+            max-height: 650px;
+            overflow-y: auto;
+        }
+
+        @media (min-width: 900px) {
+            .sim-controls-panel {
+                width: 380px;
+            }
+        }
+
+        .sim-section {
+            background: rgba(30, 41, 59, 0.3);
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+
+        .sim-section-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            padding-bottom: 0.5rem;
+            margin-bottom: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sim-input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .sim-input-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sim-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .sim-value {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .sim-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.08);
+            outline: none;
+        }
+
+        .sim-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--accent-cyan);
+            cursor: pointer;
+            box-shadow: 0 0 8px var(--glow-cyan);
+        }
+
+        .sim-slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border: none;
+            border-radius: 50%;
+            background: var(--accent-cyan);
+            cursor: pointer;
+            box-shadow: 0 0 8px var(--glow-cyan);
+        }
+
+        .sim-grid-inputs {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+        }
+
+        .sim-num-input-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .sim-num-input-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .sim-num-input-pair {
+            display: flex;
+            gap: 0.25rem;
+        }
+
+        .sim-num-input {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--panel-border);
+            color: var(--text-primary);
+            padding: 0.35rem 0.5rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            width: 100%;
+            text-align: center;
+            font-family: monospace;
+            outline: none;
+        }
+
+        .sim-num-input:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 8px rgba(6, 182, 212, 0.2);
+        }
+
+        .sim-checkbox-wrap {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .sim-checkbox {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--accent-cyan);
+            cursor: pointer;
+        }
+
+        .sim-legend-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .sim-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .sim-legend-color {
+            width: 12px;
+            height: 4px;
+            border-radius: 2px;
         }
     </style>
 </head>
@@ -712,7 +953,15 @@
         </div>
     </header>
 
-    <main class="dashboard-grid">
+    <!-- Tab Selection -->
+    <div class="tabs-group">
+        <button id="tab-dashboard" class="tab-btn active" onclick="switchTab('dashboard')">📊 Giám Sát Realtime</button>
+        <button id="tab-simulator" class="tab-btn" onclick="switchTab('simulator')">🚜 Mô Phỏng Động Học</button>
+    </div>
+
+    <!-- Tab Contents -->
+    <div id="content-dashboard" class="tab-content active">
+        <main class="dashboard-grid">
         <!-- Cảm biến quay WDD35D (Kênh 0) -->
         <section class="card rotary-card">
             <div class="card-header">
@@ -750,10 +999,15 @@
                     </div>
                 </div>
 
-                <div style="display: flex; gap: 0.5rem; margin-top: 1rem; align-items: center;">
+                <div style="display: flex; gap: 0.5rem; margin-top: 1rem; align-items: center; flex-wrap: wrap;">
                     <div id="raw-ch0" class="raw-data-badge" style="margin-top: 0;">Raw ADC: 0</div>
                     <button class="calib-btn" onclick="setZero(0)" title="Đặt vị trí hiện tại làm mốc 0">Set 0</button>
                     <button class="calib-btn reset" id="btn-reset-0" onclick="resetZero(0)" style="display: none;" title="Xóa mốc 0">Reset</button>
+                    <div style="display: flex; align-items: center; gap: 0.35rem; margin-left: auto;">
+                        <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500;">Bù (Offset):</span>
+                        <input type="number" id="input-offset-val-0" value="0" step="0.1" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.2rem 0.4rem; border-radius: 6px; font-size: 0.75rem; width: 60px; text-align: center; outline: none; font-family: monospace;" oninput="updateUserOffset(0, this.value)">
+                        <span style="font-size: 0.75rem; color: var(--text-secondary);">°</span>
+                    </div>
                 </div>
             </div>
         </section>
@@ -789,9 +1043,12 @@
                             <span class="ruler-mark">75%</span>
                             <span class="ruler-mark">100% (Mở rộng)</span>
                         </div>
-                        <div style="display: flex; gap: 0.35rem; margin-left: 1rem;">
+                        <div style="display: flex; gap: 0.35rem; margin-left: 1rem; align-items: center;">
                             <button class="calib-btn-small" onclick="setZero(1)" title="Đặt vị trí hiện tại làm mốc 0">Set 0</button>
                             <button class="calib-btn-small reset" id="btn-reset-1" onclick="resetZero(1)" style="display: none;" title="Xóa mốc 0">Reset</button>
+                            <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500; margin-left: 0.5rem;">Bù:</span>
+                            <input type="number" id="input-offset-val-1" value="0" step="0.1" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.15rem 0.3rem; border-radius: 6px; font-size: 0.75rem; width: 50px; text-align: center; outline: none; font-family: monospace;" oninput="updateUserOffset(1, this.value)">
+                            <span style="font-size: 0.75rem; color: var(--text-secondary);">%</span>
                         </div>
                     </div>
                 </div>
@@ -816,9 +1073,12 @@
                             <span class="ruler-mark">75%</span>
                             <span class="ruler-mark">100% (Hạ sâu)</span>
                         </div>
-                        <div style="display: flex; gap: 0.35rem; margin-left: 1rem;">
+                        <div style="display: flex; gap: 0.35rem; margin-left: 1rem; align-items: center;">
                             <button class="calib-btn-small ch2" onclick="setZero(2)" title="Đặt vị trí hiện tại làm mốc 0">Set 0</button>
                             <button class="calib-btn-small reset" id="btn-reset-2" onclick="resetZero(2)" style="display: none;" title="Xóa mốc 0">Reset</button>
+                            <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500; margin-left: 0.5rem;">Bù:</span>
+                            <input type="number" id="input-offset-val-2" value="0" step="0.1" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.15rem 0.3rem; border-radius: 6px; font-size: 0.75rem; width: 50px; text-align: center; outline: none; font-family: monospace;" oninput="updateUserOffset(2, this.value)">
+                            <span style="font-size: 0.75rem; color: var(--text-secondary);">%</span>
                         </div>
                     </div>
                 </div>
@@ -861,10 +1121,15 @@
                     </div>
                 </div>
 
-                <div style="display: flex; gap: 0.5rem; margin-top: 1rem; align-items: center;">
+                <div style="display: flex; gap: 0.5rem; margin-top: 1rem; align-items: center; flex-wrap: wrap;">
                     <div id="raw-ch3" class="raw-data-badge" style="color: var(--accent-red); margin-top: 0;">Raw ADC: 0</div>
                     <button class="calib-btn ch3" onclick="setZero(3)" title="Đặt tốc độ hiện tại làm mốc 0">Set 0</button>
                     <button class="calib-btn reset ch3" id="btn-reset-3" onclick="resetZero(3)" style="display: none;" title="Xóa mốc 0">Reset</button>
+                    <div style="display: flex; align-items: center; gap: 0.35rem; margin-left: auto;">
+                        <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500;">Bù (Offset):</span>
+                        <input type="number" id="input-offset-val-3" value="0" step="10" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.2rem 0.4rem; border-radius: 6px; font-size: 0.75rem; width: 70px; text-align: center; outline: none; font-family: monospace;" oninput="updateUserOffset(3, this.value)">
+                        <span style="font-size: 0.75rem; color: var(--text-secondary);">RPM</span>
+                    </div>
                 </div>
             </div>
 
@@ -884,8 +1149,8 @@
                 </div>
             </div>
 
-            <!-- HƯỚNG QUAY & GIỚI HẠN HÀNH TRÌNH -->
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed rgba(255,255,255,0.08);">
+            <!-- HƯỚNG QUAY, ENABLE & GIỚI HẠN HÀNH TRÌNH -->
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed rgba(255,255,255,0.08); flex-wrap: wrap; gap: 1rem;">
                 <!-- Hướng quay (Segmented Control) -->
                 <div style="display: flex; flex-direction: column; gap: 0.35rem;">
                     <span style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Chiều Quay:</span>
@@ -893,6 +1158,11 @@
                         <button id="btn-dir-fwd" class="dir-btn active" onclick="setDirection(1)" disabled>Tiến (Up)</button>
                         <button id="btn-dir-rev" class="dir-btn" onclick="setDirection(0)" disabled>Lùi (Down)</button>
                     </div>
+                </div>
+                <!-- Trạng thái Kích hoạt (Enable) -->
+                <div style="display: flex; flex-direction: column; gap: 0.35rem;">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Động cơ (Enable):</span>
+                    <button id="btn-motor-toggle-en" class="dir-btn" onclick="toggleMotorEnable()" disabled style="min-width: 90px; background: rgba(255, 255, 255, 0.05); color: var(--text-secondary); box-shadow: none;">DISABLED</button>
                 </div>
                 <!-- Công tắc hành trình -->
                 <div style="display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-end;">
@@ -930,6 +1200,164 @@
             </div>
         </section>
     </main>
+    </div>
+
+    <div id="content-simulator" class="tab-content">
+        <div class="card simulator-card">
+            <!-- Canvas Column (Left) -->
+            <div id="sim-canvas-wrapper" class="sim-canvas-wrapper">
+                 <canvas id="simCanvas"></canvas>
+            </div>
+
+            <!-- Controls Column (Right) -->
+            <div class="sim-controls-panel">
+                <!-- Group 1: Interact Controls -->
+                <div class="sim-section">
+                    <div class="sim-section-title">
+                        <span>Điều khiển tương tác</span>
+                    </div>
+                    
+                    <!-- LỰA CHỌN SỬ DỤNG CẢM BIẾN THỰC TẾ -->
+                    <div class="sim-input-group" style="margin-bottom: 1.25rem;">
+                        <label class="sim-checkbox-wrap">
+                            <input type="checkbox" id="sim-use-realtime" class="sim-checkbox" checked>
+                            <span class="sim-label" style="color: var(--accent-cyan); font-weight: 700;">Đồng bộ cảm biến thực tế</span>
+                        </label>
+                    </div>
+
+                    <div class="sim-input-group">
+                        <div class="sim-input-row">
+                            <label class="sim-label">Tốc độ di chuyển</label>
+                            <span id="sim-speed-val" class="sim-value">3 px/khung hình</span>
+                        </div>
+                        <input type="range" id="sim-speed-slider" class="sim-slider" min="0" max="8" value="3" step="0.5">
+                    </div>
+                    
+                    <div class="sim-input-group">
+                        <div class="sim-input-row">
+                            <label class="sim-label" title="Góc tay nâng">Góc tay nâng (&alpha;)</label>
+                            <span id="sim-alpha-val" class="sim-value">140°</span>
+                        </div>
+                        <input type="range" id="sim-alpha-slider" class="sim-slider" min="140" max="250" value="140" step="0.5" disabled>
+                    </div>
+                    
+                    <div class="sim-input-row" style="margin-bottom: 1rem;">
+                        <label class="sim-label">Độ sâu xới thực tế:</label>
+                        <span id="sim-actual-depth-val" class="sim-value" style="color: var(--accent-red);">0px</span>
+                    </div>
+
+                    <!-- TỰ ĐỘNG GIỮ ĐỘ SÂU -->
+                    <div class="sim-input-group" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 1rem;">
+                        <label class="sim-checkbox-wrap">
+                            <input type="checkbox" id="sim-auto-depth-toggle" class="sim-checkbox">
+                            <span class="sim-label" style="font-weight: 700;">Tự động giữ độ sâu</span>
+                        </label>
+                    </div>
+                    
+                    <div id="sim-target-depth-container" class="sim-input-group" style="opacity: 0.5; pointer-events: none;">
+                        <div class="sim-input-row">
+                            <label class="sim-label">Độ sâu mục tiêu</label>
+                            <span id="sim-target-depth-val" class="sim-value" style="color: var(--accent-purple);">30px</span>
+                        </div>
+                        <input type="range" id="sim-target-depth-slider" class="sim-slider" min="-10" max="80" value="30" step="1">
+                    </div>
+
+                    <div class="sim-input-group" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 1rem;">
+                        <div class="sim-input-row">
+                            <label class="sim-label">Độ lệch đất sau xới (Δh)</label>
+                            <span id="sim-deltah-val" class="sim-value" style="color: #f97316;">-10px</span>
+                        </div>
+                        <input type="range" id="sim-deltah-slider" class="sim-slider" min="-20" max="20" value="-10" step="1">
+                    </div>
+                </div>
+
+                <!-- Group 2: Machine Geometry -->
+                <div class="sim-section">
+                    <div class="sim-section-title">Hình học thân máy</div>
+                    <div class="sim-grid-inputs">
+                        <div class="sim-num-input-wrap">
+                            <span class="sim-num-input-label">Tọa độ O₁ (X, Y)</span>
+                            <div class="sim-num-input-pair">
+                                <input type="number" id="sim-inp-O1-x" value="-20" class="sim-num-input">
+                                <input type="number" id="sim-inp-O1-y" value="-100" class="sim-num-input">
+                            </div>
+                        </div>
+                        <div class="sim-num-input-wrap">
+                            <span class="sim-num-input-label">Tọa độ O₂ (X, Y)</span>
+                            <div class="sim-num-input-pair">
+                                <input type="number" id="sim-inp-O2-x" value="-50" class="sim-num-input">
+                                <input type="number" id="sim-inp-O2-y" value="-60" class="sim-num-input">
+                            </div>
+                        </div>
+                        <div class="sim-num-input-wrap">
+                            <span class="sim-num-input-label">Tay nâng (O₁-A)</span>
+                            <input type="number" id="sim-inp-L-O1A" value="57" class="sim-num-input">
+                        </div>
+                        <div class="sim-num-input-wrap">
+                            <span class="sim-num-input-label">Thanh kéo (A-B)</span>
+                            <input type="number" id="sim-inp-L-AB" value="100" class="sim-num-input">
+                        </div>
+                        <div class="sim-num-input-wrap">
+                            <span class="sim-num-input-label">Khớp dưới (O₀-B)</span>
+                            <input type="number" id="sim-inp-L-O0B" value="125" class="sim-num-input">
+                        </div>
+                        <div class="sim-num-input-wrap">
+                            <span class="sim-num-input-label">Giằng dưới (O₀-C)</span>
+                            <input type="number" id="sim-inp-L-O0C" value="185" class="sim-num-input">
+                        </div>
+                        <div class="sim-num-input-wrap" style="grid-column: span 2;">
+                            <span class="sim-num-input-label">Giằng trên / Top link (O₂-E)</span>
+                            <input type="number" id="sim-inp-L-O2E" value="107" class="sim-num-input">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Group 3: Rotor Geometry -->
+                <div class="sim-section">
+                    <div class="sim-section-title">Hình học giàn xới (C = 0,0)</div>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-bottom: 0.75rem;">
+                        <div class="sim-num-input-wrap">
+                            <span class="sim-num-input-label" style="text-align: center; font-weight: bold;">E</span>
+                            <input type="number" id="sim-inp-E-x" value="20" class="sim-num-input" style="margin-bottom: 0.25rem;">
+                            <input type="number" id="sim-inp-E-y" value="-75" class="sim-num-input">
+                        </div>
+                        <div class="sim-num-input-wrap">
+                            <span class="sim-num-input-label" style="text-align: center; font-weight: bold;">F</span>
+                            <input type="number" id="sim-inp-F-x" value="-74" class="sim-num-input" style="margin-bottom: 0.25rem;">
+                            <input type="number" id="sim-inp-F-y" value="34" class="sim-num-input">
+                        </div>
+                        <div class="sim-num-input-wrap">
+                            <span class="sim-num-input-label" style="text-align: center; font-weight: bold;">D</span>
+                            <input type="number" id="sim-inp-D-x" value="-152" class="sim-num-input" style="margin-bottom: 0.25rem;">
+                            <input type="number" id="sim-inp-D-y" value="-30" class="sim-num-input">
+                        </div>
+                    </div>
+                    <div class="sim-grid-inputs">
+                        <div class="sim-num-input-wrap">
+                            <span class="sim-num-input-label">Chắn bùn (D-T)</span>
+                            <input type="number" id="sim-inp-L-DT" value="125" class="sim-num-input">
+                        </div>
+                        <div class="sim-num-input-wrap">
+                            <span class="sim-num-input-label">Bán kính xới (F-G)</span>
+                            <input type="number" id="sim-inp-R-rotor" value="65" class="sim-num-input">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Legends -->
+                <div class="sim-section">
+                    <div class="sim-legend-grid">
+                        <div class="sim-legend-item"><span class="sim-legend-color" style="background: #00bfff;"></span> Hệ nâng</div>
+                        <div class="sim-legend-item"><span class="sim-legend-color" style="background: #ff0000;"></span> Liên kết cày</div>
+                        <div class="sim-legend-item"><span class="sim-legend-color" style="background: #008080;"></span> Khung máy</div>
+                        <div class="sim-legend-item"><span class="sim-legend-color" style="background: #32cd32;"></span> Chắn bùn</div>
+                        <div class="sim-legend-item" style="grid-column: span 2;"><span class="sim-legend-color" style="height: 12px; background: #6e4b31;"></span> Đất chưa xới</div>
+                        <div class="sim-legend-item" style="grid-column: span 2;"><span class="sim-legend-color" style="height: 12px; background: #a67b5b; border: 1px dashed #7b5336;"></span> Đất tơi xốp</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <footer>
         <p>Phần cứng: ESP32 + ProtoCentral ADS1220 24-bit ADC</p>
@@ -969,6 +1397,9 @@
                 const angle = data.ch0.val;
                 valAngle.innerText = `${angle.toFixed(1)}°`;
                 rawCh0.innerText = `Raw ADC: ${raw0}`;
+                
+                // Cập nhật góc đo thực tế cho Simulator
+                latestRealtimeAngle = angle;
                 
                 // Cập nhật góc quay kim chỉ
                 gaugePointer.style.transform = `translate(-50%, -100%) rotate(${angle}deg)`;
@@ -1056,8 +1487,10 @@
 
         // Trạng thái chiều quay động cơ và các nút
         let motorDirection = 1; // 1 = Fwd (Tiến), 0 = Rev (Lùi)
+        let motorEnabled = false; // Mặc định Động cơ bị Disable khi khởi động
         const btnDirFwd = document.getElementById('btn-dir-fwd');
         const btnDirRev = document.getElementById('btn-dir-rev');
+        const btnMotorToggleEn = document.getElementById('btn-motor-toggle-en');
         const limitFwdIndicator = document.getElementById('limit-fwd-indicator');
         const limitRevIndicator = document.getElementById('limit-rev-indicator');
 
@@ -1082,6 +1515,12 @@
         let offsetCh1 = parseInt(localStorage.getItem('offsetCh1')) || 0;
         let offsetCh2 = parseInt(localStorage.getItem('offsetCh2')) || 0;
         let offsetCh3 = parseInt(localStorage.getItem('offsetCh3')) || 0;
+
+        // Bù giá trị vật lý (Offset) từ người dùng nhập (Đọc từ localStorage)
+        let userOffsetCh0 = parseFloat(localStorage.getItem('userOffsetCh0')) || 0.0;
+        let userOffsetCh1 = parseFloat(localStorage.getItem('userOffsetCh1')) || 0.0;
+        let userOffsetCh2 = parseFloat(localStorage.getItem('userOffsetCh2')) || 0.0;
+        let userOffsetCh3 = parseFloat(localStorage.getItem('userOffsetCh3')) || 0.0;
         const btnSerial = document.getElementById('btn-serial');
         const serialBtnText = document.getElementById('serial-btn-text');
 
@@ -1231,6 +1670,7 @@
                 motorCtrlSlider.removeAttribute('disabled');
                 btnDirFwd.removeAttribute('disabled');
                 btnDirRev.removeAttribute('disabled');
+                btnMotorToggleEn.removeAttribute('disabled');
 
                 // Đọc luồng dữ liệu thô (nhị phân) từ cổng COM
                 serialReader = serialPort.readable.getReader();
@@ -1297,19 +1737,25 @@
                                     latestRawCh1 = rawCh1;
                                     latestRawCh2 = rawCh2;
                                     latestRawCh3 = rawCh3;
-                                    
+
                                     // Áp dụng offset cân chỉnh
                                     const rawCh0Adjusted = rawCh0 - offsetCh0;
                                     const rawCh1Adjusted = rawCh1 - offsetCh1;
                                     const rawCh2Adjusted = rawCh2 - offsetCh2;
                                     const rawCh3Adjusted = rawCh3 - offsetCh3;
 
-                                    // Quy đổi giá trị vật lý đã hiệu chuẩn
-                                    const angle = (rawCh0Adjusted / 8388607.0) * 360.0;
-                                    const percent1 = (rawCh1Adjusted / 8388607.0) * 100.0;
-                                    const percent2 = (rawCh2Adjusted / 8388607.0) * 100.0;
-                                    const voltage3 = (rawCh3Adjusted / 8388607.0) * 5.0; // Tham chiếu 5V
-                                    const rpm3 = (voltage3 / 5.0) * 60000.0;     // Quy đổi tối đa 60k RPM
+                                    // Quy đổi giá trị vật lý đã hiệu chuẩn kèm bù offset người dùng nhập
+                                     let angle = (rawCh0Adjusted / 8388607.0) * 360.0 + userOffsetCh0;
+                                     let percent1 = (rawCh1Adjusted / 8388607.0) * 100.0 + userOffsetCh1;
+                                     let percent2 = (rawCh2Adjusted / 8388607.0) * 100.0 + userOffsetCh2;
+                                     const voltage3 = (rawCh3Adjusted / 8388607.0) * 5.0; // Tham chiếu 5V
+                                     let rpm3 = (voltage3 / 5.0) * 60000.0 + userOffsetCh3;
+
+                                     // Giới hạn giá trị trong khoảng hợp lệ của từng loại cảm biến
+                                     if (angle < 0) angle = 0; if (angle > 360) angle = 360;
+                                     if (percent1 < 0) percent1 = 0; if (percent1 > 100) percent1 = 100;
+                                     if (percent2 < 0) percent2 = 0; if (percent2 > 100) percent2 = 100;
+                                     if (rpm3 < 0) rpm3 = 0; if (rpm3 > 60000) rpm3 = 60000;
                                     
                                     const limitFwd = (limitStatus & 0x01) !== 0;
                                     const limitRev = (limitStatus & 0x02) !== 0;
@@ -1417,31 +1863,63 @@
             btnRecord.style.cursor = 'not-allowed';
 
             // Vô hiệu hóa thanh điều khiển động cơ và reset
-                                            motorCtrlSlider.setAttribute('disabled', 'true');
-                                            motorCtrlSlider.value = 0;
-                                            motorCtrlVal.innerText = '0% (Dừng)';
-                                            const pwmText = motorCtrlSlider.parentElement.nextElementSibling.querySelector('span:nth-child(2)');
-                                            if (pwmText) {
-                                                pwmText.innerText = 'PWM: 0';
-                                            }
+            motorCtrlSlider.setAttribute('disabled', 'true');
+            motorCtrlSlider.value = 0;
+            motorCtrlVal.innerText = '0% (Dừng)';
+            const pwmText = motorCtrlSlider.parentElement.nextElementSibling.querySelector('span:nth-child(2)');
+            if (pwmText) {
+                pwmText.innerText = 'PWM: 0';
+            }
 
-                                            // Vô hiệu hóa nút hướng quay và tắt trạng thái giới hạn hành trình
-                                            btnDirFwd.setAttribute('disabled', 'true');
-                                            btnDirRev.setAttribute('disabled', 'true');
-                                            setDirection(1); // Reset hướng về mặc định (Tiến)
-                                            
-                                            limitFwdIndicator.classList.remove('active');
-                                            limitRevIndicator.classList.remove('active');
-                                        }
+            // Vô hiệu hóa nút hướng quay, Enable và tắt giới hạn hành trình
+            btnDirFwd.setAttribute('disabled', 'true');
+            btnDirRev.setAttribute('disabled', 'true');
+            btnMotorToggleEn.setAttribute('disabled', 'true');
+            motorEnabled = false;
+            updateMotorEnableUI();
+            setDirection(1); // Reset hướng về mặc định (Tiến)
+            
+            limitFwdIndicator.classList.remove('active');
+            limitRevIndicator.classList.remove('active');
+        }
 
         // Gửi dữ liệu điều khiển động cơ xuống ESP32
         async function sendMotorSpeed(speed) {
             if (!serialPort || !serialWriter) return;
             try {
-                const data = new Uint8Array([0x5A, speed, motorDirection, 0xA5]);
+                // Mã hóa: Bit 0 là Hướng quay (motorDirection), Bit 1 là trạng thái Enable (motorEnabled)
+                const dirByte = (motorDirection & 0x01) | (motorEnabled ? 0x02 : 0x00);
+                const data = new Uint8Array([0x5A, speed, dirByte, 0xA5]);
                 await serialWriter.write(data);
             } catch (e) {
                 console.error("Lỗi gửi lệnh điều khiển động cơ:", e);
+            }
+        }
+
+        // Toggles Enable/Disable động cơ bằng tay từ UI
+        function toggleMotorEnable() {
+            motorEnabled = !motorEnabled;
+            updateMotorEnableUI();
+            
+            // Gửi lệnh xuống ESP32 tức thời
+            if (serialPort && serialWriter) {
+                sendMotorSpeed(parseInt(motorCtrlSlider.value));
+            }
+        }
+
+        // Cập nhật giao diện nút Motor Enable
+        function updateMotorEnableUI() {
+            if (!btnMotorToggleEn) return;
+            if (motorEnabled) {
+                btnMotorToggleEn.classList.add('active');
+                btnMotorToggleEn.innerText = 'ENABLED';
+                btnMotorToggleEn.style.boxShadow = '0 0 10px rgba(16, 185, 129, 0.4)';
+                btnMotorToggleEn.style.background = 'linear-gradient(135deg, var(--accent-green) 0%, #059669 100%)';
+            } else {
+                btnMotorToggleEn.classList.remove('active');
+                btnMotorToggleEn.innerText = 'DISABLED';
+                btnMotorToggleEn.style.boxShadow = 'none';
+                btnMotorToggleEn.style.background = 'rgba(255, 255, 255, 0.05)';
             }
         }
 
@@ -1555,6 +2033,27 @@
         function initCalibrationUI() {
             for (let i = 0; i < 4; i++) {
                 updateResetButtonVisibility(i);
+            }
+            document.getElementById('input-offset-val-0').value = userOffsetCh0;
+            document.getElementById('input-offset-val-1').value = userOffsetCh1;
+            document.getElementById('input-offset-val-2').value = userOffsetCh2;
+            document.getElementById('input-offset-val-3').value = userOffsetCh3;
+        }
+
+        function updateUserOffset(channel, val) {
+            const numVal = parseFloat(val) || 0.0;
+            if (channel === 0) {
+                userOffsetCh0 = numVal;
+                localStorage.setItem('userOffsetCh0', userOffsetCh0);
+            } else if (channel === 1) {
+                userOffsetCh1 = numVal;
+                localStorage.setItem('userOffsetCh1', userOffsetCh1);
+            } else if (channel === 2) {
+                userOffsetCh2 = numVal;
+                localStorage.setItem('userOffsetCh2', userOffsetCh2);
+            } else if (channel === 3) {
+                userOffsetCh3 = numVal;
+                localStorage.setItem('userOffsetCh3', userOffsetCh3);
             }
         }
 
@@ -1731,11 +2230,554 @@
             });
         }
 
+        // ==================== CẤU HÌNH MÔ PHỎNG ĐỘNG HỌC (SIMULATOR) ====================
+        let simCanvas, simCtx, simCanvasWrapper;
+        let soilPattern;
+
+        // Trạng thái chuyển động
+        let tractorWorldX = 0;
+        const trenchMap = new Map();
+
+        // Đăng ký các element của simulator
+        let simUseRealtime;
+        let simSpeedSlider, simAlphaSlider, simDeltaHSlider, simAutoDepthToggle, simTargetDepthSlider, simTargetDepthContainer;
+        let simSpeedVal, simAlphaVal, simDeltaHVal, simTargetDepthVal, simActualDepthVal;
+
+        let simInpO1x, simInpO1y, simInpO2x, simInpO2y;
+        let simInpLO1A, simInpLAB, simInpLO0B, simInpLO0C, simInpLO2E;
+        let simInpEx, simInpEy, simInpFx, simInpFy, simInpDx, simInpDy;
+        let simInpLDT, simInpRrotor;
+
+        // Lưu góc tay nâng đo được từ cảm biến thực tế để dùng khi đồng bộ
+        let latestRealtimeAngle = 140.0; 
+
+        function initSimulator() {
+            simCanvas = document.getElementById('simCanvas');
+            if (!simCanvas) return;
+            simCtx = simCanvas.getContext('2d');
+            simCanvasWrapper = document.getElementById('sim-canvas-wrapper');
+
+            // Tạo Soil Pattern
+            const patternCanvas = document.createElement('canvas');
+            patternCanvas.width = 8; patternCanvas.height = 8;
+            const pCtx = patternCanvas.getContext('2d');
+            pCtx.fillStyle = '#a67b5b'; pCtx.fillRect(0, 0, 8, 8);
+            pCtx.fillStyle = '#7b5336'; pCtx.fillRect(2, 2, 2, 2); pCtx.fillRect(6, 6, 2, 2);
+            soilPattern = simCtx.createPattern(patternCanvas, 'repeat');
+
+            // Lấy các element UI
+            simUseRealtime = document.getElementById('sim-use-realtime');
+            simSpeedSlider = document.getElementById('sim-speed-slider');
+            simAlphaSlider = document.getElementById('sim-alpha-slider');
+            simDeltaHSlider = document.getElementById('sim-deltah-slider');
+            simAutoDepthToggle = document.getElementById('sim-auto-depth-toggle');
+            simTargetDepthSlider = document.getElementById('sim-target-depth-slider');
+            simTargetDepthContainer = document.getElementById('sim-target-depth-container');
+
+            simSpeedVal = document.getElementById('sim-speed-val');
+            simAlphaVal = document.getElementById('sim-alpha-val');
+            simDeltaHVal = document.getElementById('sim-deltah-val');
+            simTargetDepthVal = document.getElementById('sim-target-depth-val');
+            simActualDepthVal = document.getElementById('sim-actual-depth-val');
+
+            simInpO1x = document.getElementById('sim-inp-O1-x');
+            simInpO1y = document.getElementById('sim-inp-O1-y');
+            simInpO2x = document.getElementById('sim-inp-O2-x');
+            simInpO2y = document.getElementById('sim-inp-O2-y');
+            simInpLO1A = document.getElementById('sim-inp-L-O1A');
+            simInpLAB = document.getElementById('sim-inp-L-AB');
+            simInpLO0B = document.getElementById('sim-inp-L-O0B');
+            simInpLO0C = document.getElementById('sim-inp-L-O0C');
+            simInpLO2E = document.getElementById('sim-inp-L-O2E');
+            simInpEx = document.getElementById('sim-inp-E-x');
+            simInpEy = document.getElementById('sim-inp-E-y');
+            simInpFx = document.getElementById('sim-inp-F-x');
+            simInpFy = document.getElementById('sim-inp-F-y');
+            simInpDx = document.getElementById('sim-inp-D-x');
+            simInpDy = document.getElementById('sim-inp-D-y');
+            simInpLDT = document.getElementById('sim-inp-L-DT');
+            simInpRrotor = document.getElementById('sim-inp-R-rotor');
+
+            // Cấu hình sự kiện cho checkbox và auto-depth
+            simUseRealtime.addEventListener('change', (e) => {
+                const isRealtime = e.target.checked;
+                if (isRealtime) {
+                    simAlphaSlider.disabled = true;
+                    simAutoDepthToggle.checked = false;
+                    simAutoDepthToggle.disabled = true;
+                    simTargetDepthContainer.style.opacity = '0.5';
+                    simTargetDepthContainer.style.pointerEvents = 'none';
+                } else {
+                    simAlphaSlider.disabled = simAutoDepthToggle.checked;
+                    simAutoDepthToggle.disabled = false;
+                }
+            });
+
+            // Đồng bộ trạng thái ban đầu của checkbox Realtime
+            simAutoDepthToggle.disabled = simUseRealtime.checked;
+
+            simAutoDepthToggle.addEventListener('change', (e) => {
+                const isAuto = e.target.checked;
+                simTargetDepthContainer.style.opacity = isAuto ? '1' : '0.5';
+                simTargetDepthContainer.style.pointerEvents = isAuto ? 'auto' : 'none';
+                simAlphaSlider.disabled = isAuto;
+            });
+
+            window.addEventListener('resize', resizeSimCanvas);
+            resizeSimCanvas();
+
+            // Khởi chạy vòng lặp vẽ simulator
+            requestAnimationFrame(drawSimulator);
+        }
+
+        function resizeSimCanvas() {
+            if (simCanvas && simCanvasWrapper) {
+                simCanvas.width = simCanvasWrapper.clientWidth;
+                simCanvas.height = simCanvasWrapper.clientHeight;
+            }
+        }
+
+        const toRad = (deg) => deg * Math.PI / 180;
+
+        function getTerrainY(wX) {
+            return 200 + 8 * Math.sin(wX / 150) + 4 * Math.sin(wX / 300) + 2 * Math.sin(wX / 80);
+        }
+
+        function getTrenchY(wX) {
+            let t = trenchMap.get(Math.floor(wX));
+            return t !== undefined ? t : getTerrainY(wX);
+        }
+
+        function getSurfaceY(wX, delta_h) {
+            let origY = getTerrainY(wX);
+            let trenY = getTrenchY(wX);
+            if (trenY > origY) {
+                return Math.min(origY + delta_h, trenY);
+            }
+            return origY;
+        }
+
+        function findTailboardAngle(D_world, L_DT, delta_h) {
+            let theta_grav = Math.PI / 2; // Hướng thẳng xuống
+            let best_th = theta_grav; 
+            
+            for (let a = 0; a <= Math.PI; a += 0.01) {
+                let th = theta_grav + a;
+                let tx = D_world.x + L_DT * Math.cos(th);
+                let ty = D_world.y + L_DT * Math.sin(th);
+                
+                if (ty <= getSurfaceY(tx, delta_h)) {
+                    best_th = th;
+                    break;
+                }
+            }
+            return best_th;
+        }
+
+        function safeIntersect(p1, r1, p2, r2, pickHigherY) {
+            let dx = p2.x - p1.x; let dy = p2.y - p1.y;
+            let d = Math.sqrt(dx * dx + dy * dy);
+            
+            if (d > r1 + r2) d = r1 + r2 - 0.001; 
+            else if (d < Math.abs(r1 - r2)) d = Math.abs(r1 - r2) + 0.001;
+            if (d === 0) d = 0.001;
+
+            let a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+            let h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+            
+            let x2 = p1.x + a * dx / d; let y2 = p1.y + a * dy / d;
+            let s1 = { x: x2 + h * dy / d, y: y2 - h * dx / d };
+            let s2 = { x: x2 - h * dy / d, y: y2 + h * dx / d };
+            
+            return pickHigherY ? (s1.y > s2.y ? s1 : s2) : (s1.y < s2.y ? s1 : s2);
+        }
+
+        function rotatePoint(p, theta) {
+            return {
+                x: p.x * Math.cos(theta) - p.y * Math.sin(theta),
+                y: p.x * Math.sin(theta) + p.y * Math.cos(theta)
+            };
+        }
+
+        function drawTractorGhost(O0_world, rot) {
+            simCtx.save();
+            simCtx.translate(O0_world.x, O0_world.y);
+            simCtx.rotate(rot);     
+            
+            simCtx.fillStyle = 'rgba(226, 232, 240, 0.15)'; 
+            simCtx.strokeStyle = 'rgba(203, 213, 225, 0.4)'; 
+            simCtx.lineWidth = 2;
+            
+            simCtx.beginPath();
+            simCtx.moveTo(70, -150); simCtx.lineTo(-60, -150);
+            simCtx.lineTo(-60, 0); simCtx.lineTo(70, 0);
+            simCtx.closePath();
+            simCtx.fill(); simCtx.stroke();
+
+            simCtx.beginPath();
+            simCtx.roundRect(-40, 0, 220, 50, 25); 
+            simCtx.fill(); simCtx.stroke();
+            
+            [-15, 30, 70, 110, 155].forEach(x => {
+                simCtx.beginPath(); simCtx.arc(x, 25, 18, 0, Math.PI*2);
+                simCtx.fillStyle = 'rgba(241, 245, 249, 0.1)'; simCtx.fill(); simCtx.stroke();
+            });
+            simCtx.restore();
+        }
+
+        function drawImplementGhost(C_world, theta, E_loc, F_loc, D_loc) {
+            simCtx.save();
+            simCtx.translate(C_world.x, C_world.y);
+            simCtx.rotate(theta);
+
+            simCtx.fillStyle = 'rgba(230, 203, 168, 0.15)'; 
+            simCtx.strokeStyle = 'rgba(201, 160, 113, 0.4)'; 
+            simCtx.lineWidth = 2;
+            simCtx.beginPath();
+            simCtx.moveTo(30, 20);
+            simCtx.lineTo(E_loc.x + 10, E_loc.y - 10); simCtx.lineTo(-40, E_loc.y - 20);
+            simCtx.lineTo(D_loc.x - 20, D_loc.y - 20); simCtx.lineTo(D_loc.x - 20, D_loc.y + 20);
+            simCtx.lineTo(F_loc.x - 30, F_loc.y + 30); simCtx.lineTo(-50, 40);
+            simCtx.closePath();
+            simCtx.fill(); simCtx.stroke();
+            simCtx.restore();
+        }
+
+        function drawSimulator() {
+            // Chỉ chạy vẽ khi Tab Simulator đang active
+            if (!document.getElementById('content-simulator').classList.contains('active')) {
+                requestAnimationFrame(drawSimulator);
+                return;
+            }
+
+            if (!simCanvas) {
+                requestAnimationFrame(drawSimulator);
+                return;
+            }
+
+            // Lấy tham số UI
+            const speed = parseFloat(simSpeedSlider.value);
+            const deltaH = parseFloat(simDeltaHSlider.value);
+            const isAutoDepth = simAutoDepthToggle.checked;
+            const targetDepth = parseFloat(simTargetDepthSlider.value);
+            const isRealtime = simUseRealtime.checked;
+
+            let alphaDeg = parseFloat(simAlphaSlider.value);
+
+            // Nếu đồng bộ với cảm biến thực tế, lấy góc tay nâng từ biến toàn cục
+            if (isRealtime) {
+                alphaDeg = latestRealtimeAngle;
+                // Giới hạn trong khoảng slider cho mô phỏng trực quan
+                if (alphaDeg < 140) alphaDeg = 140;
+                if (alphaDeg > 250) alphaDeg = 250;
+                simAlphaSlider.value = alphaDeg.toFixed(1);
+            }
+
+            simSpeedVal.innerText = speed + " px/khung hình";
+            simDeltaHVal.innerText = `${deltaH}px`;
+            simTargetDepthVal.innerText = `${targetDepth}px`;
+
+            // Tịnh tiến máy cày
+            tractorWorldX += speed;
+
+            // Kích thước các thanh & tọa độ cục bộ
+            const O0_m = { x: 0, y: 0 };
+            const O1_m = { x: parseFloat(simInpO1x.value) || 0, y: parseFloat(simInpO1y.value) || 0 };
+            const O2_m = { x: parseFloat(simInpO2x.value) || 0, y: parseFloat(simInpO2y.value) || 0 };
+            const L_O1A = parseFloat(simInpLO1A.value) || 1; const L_AB = parseFloat(simInpLAB.value) || 1;
+            const L_O0B = parseFloat(simInpLO0B.value) || 1; const L_O0C = parseFloat(simInpLO0C.value) || 1;
+            const L_O2E = parseFloat(simInpLO2E.value) || 1;
+            const E_loc = { x: parseFloat(simInpEx.value) || 0, y: parseFloat(simInpEy.value) || 0 };
+            const F_loc = { x: parseFloat(simInpFx.value) || 0, y: parseFloat(simInpFy.value) || 0 };
+            const D_loc = { x: parseFloat(simInpDx.value) || 0, y: parseFloat(simInpDy.value) || 0 };
+            const L_CE = Math.hypot(E_loc.x, E_loc.y);
+            const R_rotor = parseFloat(simInpRrotor.value) || 1;
+            const L_DT = parseFloat(simInpLDT.value) || 1;
+
+            // --- TỰ ĐỘNG TÍNH GÓC NGHIÊNG (AUTO-PITCH) CỦA MÁY ---
+            const x_r = tractorWorldX - 40;
+            const x_f = tractorWorldX + 180;
+            const y_r = getTerrainY(x_r);
+            const y_f = getTerrainY(x_f);
+            const rot = Math.atan2(y_f - y_r, 220); // Góc nghiêng của mặt đất dưới bánh xích
+
+            // Tọa độ Gốc O0 trong Không gian thế giới dựa trên vị trí chạm đất
+            const O0_world = {
+                x: x_r + 40 * Math.cos(rot) + 50 * Math.sin(rot),
+                y: y_r + 40 * Math.sin(rot) - 50 * Math.cos(rot)
+            };
+
+            const toWorld = (p_m) => {
+                let rx = p_m.x * Math.cos(rot) - p_m.y * Math.sin(rot);
+                let ry = p_m.x * Math.sin(rot) + p_m.y * Math.cos(rot);
+                return { x: rx + O0_world.x, y: ry + O0_world.y };
+            };
+
+            // --- TÍNH TOÁN ALPHA TỰ ĐỘNG BẰNG TÌM KIẾM NHỊ PHÂN NẾU BẬT AUTO ---
+            if (isAutoDepth && !isRealtime) {
+                let minA = 140, maxA = 250, bestA = alphaDeg;
+                
+                for (let i = 0; i < 12; i++) {
+                    let midA = (minA + maxA) / 2;
+                    let midRad = toRad(midA);
+
+                    let t_A_m = { x: O1_m.x + L_O1A * Math.cos(midRad), y: O1_m.y - L_O1A * Math.sin(midRad) };
+                    let t_B_m = safeIntersect(t_A_m, L_AB, O0_m, L_O0B, true);
+                    let t_C_m = { x: O0_m.x + (t_B_m.x - O0_m.x) * (L_O0C / L_O0B), y: O0_m.y + (t_B_m.y - O0_m.y) * (L_O0C / L_O0B) };
+                    let t_E_m = safeIntersect(t_C_m, L_CE, O2_m, L_O2E, false);
+
+                    let t_C = toWorld(t_C_m);
+                    let t_E = toWorld(t_E_m);
+
+                    let t_theta_impl = Math.atan2(t_E.y - t_C.y, t_E.x - t_C.x) - Math.atan2(E_loc.y, E_loc.x);
+                    let t_F_world = { x: t_C.x + rotatePoint(F_loc, t_theta_impl).x, y: t_C.y + rotatePoint(F_loc, t_theta_impl).y };
+
+                    let t_depth = (t_F_world.y + R_rotor) - getTerrainY(t_F_world.x);
+
+                    if (t_depth < targetDepth) {
+                        minA = midA; 
+                    } else {
+                        maxA = midA; 
+                    }
+                    bestA = midA;
+                }
+                
+                alphaDeg = bestA;
+                simAlphaSlider.value = alphaDeg.toFixed(1);
+            }
+            
+            simAlphaVal.innerText = `${alphaDeg.toFixed(1)}°${isRealtime ? ' (Cảm biến)' : (isAutoDepth ? ' (Tự động)' : '')}`;
+            const alpha = toRad(alphaDeg);
+
+            // --- GIẢI PHƯƠNG TRÌNH ĐỘNG HỌC CUỐI CÙNG ---
+            const A_m = { x: O1_m.x + L_O1A * Math.cos(alpha), y: O1_m.y - L_O1A * Math.sin(alpha) };
+            const B_m = safeIntersect(A_m, L_AB, O0_m, L_O0B, true);
+            const dx_B = B_m.x - O0_m.x; const dy_B = B_m.y - O0_m.y;
+            const C_m = { x: O0_m.x + dx_B * (L_O0C / L_O0B), y: O0_m.y + dy_B * (L_O0C / L_O0B) };
+            const E_m = safeIntersect(C_m, L_CE, O2_m, L_O2E, false);
+            
+            const O0 = O0_world;
+            const O1 = toWorld(O1_m); const O2 = toWorld(O2_m);
+            const A = toWorld(A_m); const B = toWorld(B_m);
+            const C = toWorld(C_m); const E = toWorld(E_m);
+            
+            const angle_CE_world = Math.atan2(E.y - C.y, E.x - C.x);
+            const theta_impl = angle_CE_world - Math.atan2(E_loc.y, E_loc.x);
+
+            const F = { x: C.x + rotatePoint(F_loc, theta_impl).x, y: C.y + rotatePoint(F_loc, theta_impl).y };
+            const D = { x: C.x + rotatePoint(D_loc, theta_impl).x, y: C.y + rotatePoint(D_loc, theta_impl).y };
+
+            // TÍNH TOÁN VÀ HIỂN THỊ ĐỘ SÂU THỰC TẾ TRÊN UI
+            let actualDepth = (F.y + R_rotor) - getTerrainY(F.x);
+            if (actualDepth > 0) {
+                simActualDepthVal.innerText = actualDepth.toFixed(1) + "px";
+                simActualDepthVal.className = "sim-value";
+                simActualDepthVal.style.color = "var(--accent-red)";
+            } else {
+                simActualDepthVal.innerText = "Cao hơn đất " + Math.abs(actualDepth).toFixed(1) + "px";
+                simActualDepthVal.className = "sim-value";
+                simActualDepthVal.style.color = "var(--text-secondary)";
+            }
+
+            for (let wX = Math.floor(F.x - R_rotor); wX <= Math.ceil(F.x + R_rotor); wX++) {
+                let dx = wX - F.x;
+                if (dx*dx > R_rotor*R_rotor) continue; 
+                let cutY = F.y + Math.sqrt(R_rotor*R_rotor - dx*dx); 
+                if (cutY > getTrenchY(wX)) {
+                    trenchMap.set(wX, cutY); 
+                }
+            }
+
+            const angle_T = findTailboardAngle(D, L_DT, deltaH);
+            const T = { x: D.x + L_DT * Math.cos(angle_T), y: D.y + L_DT * Math.sin(angle_T) };
+
+            const time = Date.now() / 200; 
+            const G = { x: F.x + R_rotor * Math.cos(time), y: F.y + R_rotor * Math.sin(time) };
+
+            // --- BẮT ĐẦU VẼ ĐỒ HỌA ---
+            simCtx.clearRect(0, 0, simCanvas.width, simCanvas.height);
+            simCtx.save();
+            
+            const tractorScreenX = simCanvas.width / 2; 
+            const viewOffsetX = tractorWorldX - tractorScreenX;
+            simCtx.translate(-viewOffsetX, simCanvas.height / 2 - 150);
+
+            const startScrX = 0;
+            const endScrX = simCanvas.width;
+            const step = 2; 
+            const bottomY = 2000; 
+
+            // Vẽ địa hình
+            simCtx.fillStyle = '#6e4b31';
+            simCtx.beginPath();
+            simCtx.moveTo(startScrX + viewOffsetX, bottomY); 
+            for (let scrX = startScrX; scrX <= endScrX; scrX += step) {
+                let wX = scrX + viewOffsetX;
+                simCtx.lineTo(wX, getTrenchY(wX)); 
+            }
+            simCtx.lineTo(endScrX + viewOffsetX, bottomY);   
+            simCtx.fill();
+
+            simCtx.beginPath();
+            for (let scrX = startScrX; scrX <= endScrX; scrX += step) {
+                let wX = scrX + viewOffsetX;
+                simCtx.lineTo(wX, getTerrainY(wX));
+            }
+            simCtx.strokeStyle = 'rgba(255, 255, 255, 0.1)'; simCtx.lineWidth = 1; simCtx.stroke();
+
+            simCtx.fillStyle = soilPattern;
+            simCtx.beginPath();
+            let firstWx = startScrX + viewOffsetX;
+            simCtx.moveTo(firstWx, getTrenchY(firstWx));
+            
+            for (let scrX = startScrX; scrX <= endScrX; scrX += step) {
+                let wX = scrX + viewOffsetX;
+                simCtx.lineTo(wX, getTrenchY(wX));
+            }
+            for (let scrX = endScrX; scrX >= startScrX; scrX -= step) {
+                let wX = scrX + viewOffsetX;
+                simCtx.lineTo(wX, getSurfaceY(wX, deltaH));
+            }
+            simCtx.fill();
+
+            simCtx.beginPath();
+            for (let scrX = startScrX; scrX <= endScrX; scrX += step) {
+                let wX = scrX + viewOffsetX;
+                simCtx.lineTo(wX, getSurfaceY(wX, deltaH));
+            }
+            simCtx.strokeStyle = '#a67b5b'; simCtx.lineWidth = 1.5; simCtx.setLineDash([5, 3]); simCtx.stroke();
+            simCtx.setLineDash([]);
+
+            simCtx.fillStyle = 'rgba(255, 255, 255, 0.6)'; simCtx.font = 'bold 12px Outfit, Arial';
+            let labelX_Nature = viewOffsetX + tractorScreenX + 50; 
+            simCtx.fillText("Đất gốc (chưa xới)", labelX_Nature, getTerrainY(labelX_Nature) - 20);
+            
+            if (trenchMap.size > 0) {
+                let labelX_Tilled = viewOffsetX + 50; 
+                simCtx.fillText(`Đất tơi xốp sau xới (Δh = ${deltaH}px)`, labelX_Tilled, getSurfaceY(labelX_Tilled, deltaH) - 20);
+            }
+
+            // --- VẼ SƠ ĐỒ ĐỘNG HỌC ---
+            drawTractorGhost(O0, rot); 
+            drawImplementGhost(C, theta_impl, E_loc, F_loc, D_loc);
+
+            const dLine = (p1, p2, c, w) => { simCtx.beginPath(); simCtx.moveTo(p1.x, p1.y); simCtx.lineTo(p2.x, p2.y); simCtx.strokeStyle=c; simCtx.lineWidth=w; simCtx.stroke(); };
+            
+            dLine(O1, A, '#00bfff', 4); dLine(A, B, '#00bfff', 4); dLine(O0, B, '#00bfff', 4);
+            dLine(B, C, '#ff0000', 4); dLine(O2, E, '#ff0000', 4);
+            dLine(C, F, '#008080', 3); dLine(F, D, '#008080', 3); dLine(D, C, '#008080', 3); dLine(F, G, '#008080', 2);
+            dLine(D, T, '#32cd32', 4); 
+
+            simCtx.beginPath(); simCtx.arc(F.x, F.y, R_rotor, 0, Math.PI * 2);
+            simCtx.setLineDash([8, 8]); simCtx.strokeStyle = 'rgba(255,255,255,0.3)'; simCtx.lineWidth = 1; simCtx.stroke(); simCtx.setLineDash([]);
+
+            // Ký hiệu điểm
+            const dPt = (p, l, c='#6b7280') => { simCtx.beginPath(); simCtx.arc(p.x, p.y, 5, 0, Math.PI*2); simCtx.fillStyle=c; simCtx.fill(); simCtx.strokeStyle='#111827'; simCtx.lineWidth=1; simCtx.stroke(); if(l){simCtx.fillStyle='#f8fafc'; simCtx.font='bold 12px Outfit, Arial'; simCtx.fillText(l, p.x+8, p.y-8);} };
+            
+            dPt(O0, "O₀", '#eab308'); dPt(O1, "O₁"); dPt(O2, "O₂"); dPt(A, "A", '#fff');
+            
+            simCtx.strokeStyle = '#00bfff'; simCtx.lineWidth=2; simCtx.beginPath(); simCtx.arc(A.x, A.y, 5, 0, Math.PI*2); simCtx.stroke();
+            simCtx.fillStyle = '#a855f7'; simCtx.fillRect(B.x - 6, B.y - 12, 12, 24); simCtx.strokeStyle = '#a855f7'; simCtx.strokeRect(B.x - 6, B.y - 12, 12, 24); dPt(B, "B");
+            dPt(C, "C"); dPt(E, "E"); dPt(D, "D"); dPt(F, "F", '#000'); dPt(G, "G", '#ff0000'); dPt(T, "T", '#a855f7');
+
+            // --- 6. ON-CANVAS UI OVERLAYS (Nhãn thông số trôi nổi) ---
+            
+            // Hàm vẽ thẻ thông số
+            function drawBadge(x, y, text, color, strokeColor) {
+                simCtx.font = 'bold 12px Outfit, Arial';
+                const textWidth = simCtx.measureText(text).width;
+                simCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                simCtx.strokeStyle = strokeColor || color;
+                simCtx.lineWidth = 1.5;
+                simCtx.beginPath();
+                simCtx.roundRect(x, y, textWidth + 12, 20, 6);
+                simCtx.fill();
+                simCtx.stroke();
+                simCtx.fillStyle = color;
+                simCtx.fillText(text, x + 6, y + 14);
+            }
+
+            // A. Góc tay nâng tại O1
+            simCtx.beginPath();
+            simCtx.moveTo(O1.x, O1.y); 
+            simCtx.lineTo(O1.x + 35 * Math.cos(rot), O1.y + 35 * Math.sin(rot)); // Trục ngang của thân máy
+            simCtx.strokeStyle = 'rgba(255,255,255,0.3)'; simCtx.lineWidth = 1.5; simCtx.stroke();
+            
+            simCtx.beginPath();
+            simCtx.arc(O1.x, O1.y, 20, rot, rot - alpha, true);
+            simCtx.strokeStyle = '#06b6d4'; simCtx.lineWidth = 2; simCtx.stroke();
+            drawBadge(O1.x + 5, O1.y - 35, `α: ${alphaDeg.toFixed(1)}°`, '#06b6d4', 'rgba(6, 182, 212, 0.4)');
+
+            // B. Góc tấm chắn tại D (beta) - Tính bằng góc ngoài CDT (giữa hướng kéo dài CD và DT)
+            let angle_CD = Math.atan2(D.y - C.y, D.x - C.x);
+            let betaRad = angle_T - angle_CD;
+            
+            // Đưa về khoảng [-PI, PI] để vẽ cung góc nhỏ nhất
+            while (betaRad > Math.PI) betaRad -= 2 * Math.PI;
+            while (betaRad < -Math.PI) betaRad += 2 * Math.PI;
+            
+            let betaDeg = Math.abs(betaRad * 180 / Math.PI).toFixed(1);
+
+            simCtx.beginPath();
+            simCtx.moveTo(D.x, D.y); 
+            // Kéo dài đường CD thêm một chút để làm chuẩn
+            simCtx.lineTo(D.x + 30 * Math.cos(angle_CD), D.y + 30 * Math.sin(angle_CD));
+            simCtx.strokeStyle = 'rgba(255,255,255,0.3)'; simCtx.lineWidth = 1.5; simCtx.setLineDash([3, 3]); simCtx.stroke(); simCtx.setLineDash([]);
+            
+            simCtx.beginPath();
+            // Vẽ cung từ hướng kéo dài CD đến DT
+            simCtx.arc(D.x, D.y, 20, angle_CD, angle_T, betaRad < 0);
+            simCtx.strokeStyle = '#10b981'; simCtx.lineWidth = 2; simCtx.stroke();
+            drawBadge(D.x - 25, D.y + 25, `β: ${betaDeg}°`, '#10b981', 'rgba(16, 185, 129, 0.4)');
+
+            // C. Thước đo độ sâu xới tại lưỡi phay
+            let depthText = actualDepth > 0 ? `Độ sâu (Sim): ${actualDepth.toFixed(1)}px` : `Độ cao (Sim): ${Math.abs(actualDepth).toFixed(1)}px`;
+            let depthColor = actualDepth > 0 ? 'var(--accent-red)' : 'var(--text-secondary)';
+            
+            if (actualDepth > 0) {
+                let groundY = getTerrainY(F.x);
+                let bottomY = F.y + R_rotor;
+                
+                // Trục dọc
+                simCtx.beginPath();
+                simCtx.moveTo(F.x + R_rotor + 15, groundY);
+                simCtx.lineTo(F.x + R_rotor + 15, bottomY);
+                simCtx.strokeStyle = depthColor; simCtx.lineWidth = 2; simCtx.stroke();
+                
+                // 2 gạch ngang chặn
+                simCtx.beginPath(); simCtx.moveTo(F.x + R_rotor + 10, groundY); simCtx.lineTo(F.x + R_rotor + 20, groundY); simCtx.stroke();
+                simCtx.beginPath(); simCtx.moveTo(F.x + R_rotor + 10, bottomY); simCtx.lineTo(F.x + R_rotor + 20, bottomY); simCtx.stroke();
+
+                drawBadge(F.x + R_rotor + 22, (groundY + bottomY)/2 - 10, depthText, depthColor, 'rgba(239, 68, 68, 0.4)');
+            } else {
+                drawBadge(F.x - 30, F.y + R_rotor + 15, depthText, depthColor, 'rgba(255,255,255,0.15)');
+            }
+
+            simCtx.restore();
+            requestAnimationFrame(drawSimulator);
+        }
+
+        // Chuyển đổi giữa các tab
+        function switchTab(name) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            if (name === 'dashboard') {
+                document.getElementById('tab-dashboard').classList.add('active');
+                document.getElementById('content-dashboard').classList.add('active');
+            } else if (name === 'simulator') {
+                document.getElementById('tab-simulator').classList.add('active');
+                document.getElementById('content-simulator').classList.add('active');
+                setTimeout(resizeSimCanvas, 50);
+            }
+        }
+
         // Bắt đầu kết nối khi tải trang
         window.addEventListener('load', () => {
             console.log("Hệ thống giám sát đã sẵn sàng.");
             initCalibrationUI();
             initChart();
+            initSimulator();
             motorCtrlSlider.addEventListener('input', handleSliderInput);
         });
     </script>
