@@ -23,8 +23,8 @@ volatile bool g_model_dirty = true;
 
 volatile float g_offsetCh0 = 0.0f;
 volatile float g_offsetCh1 = 0.0f;
-volatile float g_userOffsetCh0 = 0.0f;
-volatile float g_userOffsetCh1 = 0.0f;
+volatile float g_userOffsetCh0 = -60.0f;
+volatile float g_userOffsetCh1 = 126.0f;
 
 volatile float g_sp_raw_val = 0.0f;
 volatile float g_e_int = 0.0f;

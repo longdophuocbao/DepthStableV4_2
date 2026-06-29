@@ -2124,6 +2124,26 @@
         let isRecording = false;
         let recordedData = [];
         let recordStartTime = 0;
+        
+        // Cache dữ liệu bộ điều khiển PID-SMC để record đầy đủ
+        let latestSetpoint = 0.0;
+        let latestLiftingAngleTel = 0.0;
+        let latestYPred = 0.0;
+        let latestEstimateDepthTel = 0.0;
+        let latestMode = 0;
+        let latestDotAlphaRaw = 0.0;
+        let latestDotAlphaRef = 0.0;
+        let latestDdotAlphaRef = 0.0;
+        let latestErrorE = 0.0;
+        let latestErrorDe = 0.0;
+        let latestSlidingS = 0.0;
+        let latestControlU = 0.0;
+        let latestUEq = 0.0;
+        let latestUSw = 0.0;
+        let latestUSwI = 0.0;
+        let latestEInt = 0.0;
+        let prevLiftingAngle = null;
+
         const btnRecord = document.getElementById('btn-record');
         const recordBtnText = document.getElementById('record-btn-text');
 
@@ -2172,55 +2192,49 @@
         }
 
         function downloadCSV() {
-            const headers = [
-                "Timestamp", 
-                "Elapsed Time (s)", 
-                "CH0 Raw (Lifting Arm)", 
-                "Lifting Arm Angle (deg)", 
-                "CH1 Raw (Tailboard)", 
-                "Tailboard (%)", 
-                "CH2 Raw (Depth)", 
-                "Depth (%)",
-                "CH3 Raw (Motor Velocity)",
-                "Motor Voltage (V)",
-                "Motor Speed (RPM)",
-                "Limit Fwd",
-                "Limit Rev"
+            // Cập nhật danh sách Export Key khớp 100% với MonitorControl.html
+            const outputKeys = [
+                "real_time", "time_s", "y_pred", "est_depth", "mode",
+                "lift_raw", "lift_filt", "tail_raw", "tail_filt", "dot_alpha_raw",
+                "depth_target", "sp_ref", "sp_amp", "sp_freq", "dot_alpha_ref", "ddot_alpha_ref", "alpha_manual", "omega_ref",
+                "e", "de", "s", "u", "u_eq", "u_sw", "u_sw_i",
+                "Kp", "Ki", "Kd", "K1", "K2",
+                "K", "tau1", "L", "fc_lift", "fc_tail", "lift_offset", "tail_offset", "e_int"
             ];
-            
-            const csvRows = [headers.join(",")];
-            
+
+            // Tạo header
+            let csvContent = outputKeys.join(',') + '\n';
+
+            // Tạo các dòng dữ liệu
             recordedData.forEach(row => {
-                const line = [
-                    row.timestamp,
-                    row.elapsedTime.toFixed(3),
-                    row.ch0Raw,
-                    row.ch0Val,
-                    row.ch1Raw,
-                    row.ch1Val,
-                    row.ch2Raw,
-                    row.ch2Val,
-                    row.ch3Raw,
-                    row.ch3Voltage.toFixed(2),
-                    Math.round(row.ch3Rpm),
-                    row.limitFwd ? 1 : 0,
-                    row.limitRev ? 1 : 0
-                ];
-                csvRows.push(line.join(","));
+                const values = outputKeys.map(k => {
+                    if (row[k] !== undefined) {
+                        if (typeof row[k] === 'number') {
+                            if (k === 'lift_raw' || k === 'tail_raw') return Math.round(row[k]);
+                            if (k === 'time_s' || k === 'y_pred' || k === 'est_depth' || k === 'lift_filt' || k === 'tail_filt' || k === 'dot_alpha_raw' || k === 'depth_target' || k === 'sp_ref' || k === 'alpha_manual') {
+                                return row[k].toFixed(2);
+                            }
+                            return row[k].toFixed(4);
+                        }
+                        return row[k];
+                    }
+                    return 0;
+                });
+                csvContent += values.join(',') + '\n';
             });
-            
-            const csvString = csvRows.join("\r\n");
-            const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+
+            // Tạo file và tải xuống
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
-            
             const link = document.createElement("a");
-            const now = new Date();
-            const dateStr = now.toISOString().slice(0, 10);
-            const timeStr = now.toTimeString().slice(0, 8).replace(/:/g, "-");
-            const filename = `tractor_sensor_log_${dateStr}_${timeStr}.csv`;
-            
             link.setAttribute("href", url);
-            link.setAttribute("download", filename);
+
+            const date = new Date();
+            const dateStr = date.toISOString().slice(0, 10);
+            const timeStr = date.toTimeString().slice(0, 8).replace(/:/g, "-");
+            const fileName = `Control_Data_Binary_${date.getFullYear()}${(date.getMonth() + 1).toString().padStart(2, '0')}${date.getDate().toString().padStart(2, '0')}_${date.getHours()}${date.getMinutes()}.csv`;
+
+            link.setAttribute("download", fileName);
             link.style.visibility = 'hidden';
             document.body.appendChild(link);
             link.click();
@@ -2381,23 +2395,51 @@
                                     if (isRecording) {
                                         const nowTime = Date.now();
                                         const elapsed = (nowTime - recordStartTime) / 1000;
-                                        const nowObj = new Date(nowTime);
-                                        const timeString = nowObj.toLocaleTimeString() + '.' + String(nowObj.getMilliseconds()).padStart(3, '0');
-                                        
+                                        const now = new Date(nowTime);
+                                        const realTimeStr = String(now.getHours()).padStart(2, '0') + ":" +
+                                            String(now.getMinutes()).padStart(2, '0') + ":" +
+                                            String(now.getSeconds()).padStart(2, '0') + ":" +
+                                            String(now.getMilliseconds()).padStart(3, '0');
+
                                         recordedData.push({
-                                            timestamp: timeString,
-                                            elapsedTime: elapsed,
-                                            ch0Raw: rawCh0,
-                                            ch0Val: angle,
-                                            ch1Raw: rawCh1,
-                                            ch1Val: percent1,
-                                            ch2Raw: rawCh2,
-                                            ch2Val: percent2,
-                                            ch3Raw: rawCh3,
-                                            ch3Voltage: voltage3,
-                                            ch3Rpm: rpm3,
-                                            limitFwd: limitFwd,
-                                            limitRev: limitRev
+                                            "real_time": realTimeStr,
+                                            "time_s": elapsed,
+                                            "y_pred": latestYPred,
+                                            "est_depth": latestEstimateDepthTel,
+                                            "mode": latestMode,
+                                            "lift_raw": rawCh0,
+                                            "lift_filt": angle,
+                                            "tail_raw": rawCh1,
+                                            "tail_filt": percent1,
+                                            "dot_alpha_raw": latestDotAlphaRaw,
+                                            "depth_target": parseFloat(document.getElementById('cfg-depth-target').value) || 0.0,
+                                            "sp_ref": latestSetpoint,
+                                            "sp_amp": parseFloat(document.getElementById('cfg-sp-amp').value) || 0.0,
+                                            "sp_freq": parseFloat(document.getElementById('cfg-sp-freq').value) || 0.0,
+                                            "dot_alpha_ref": latestDotAlphaRef,
+                                            "ddot_alpha_ref": latestDdotAlphaRef,
+                                            "alpha_manual": parseFloat(document.getElementById('cfg-alpha-manual').value) || 0.0,
+                                            "omega_ref": parseFloat(document.getElementById('cfg-fc-ref').value) || 0.0,
+                                            "e": latestErrorE,
+                                            "de": latestErrorDe,
+                                            "s": latestSlidingS,
+                                            "u": latestControlU,
+                                            "u_eq": latestUEq,
+                                            "u_sw": latestUSw,
+                                            "u_sw_i": latestUSwI,
+                                            "Kp": parseFloat(document.getElementById('cfg-Kp').value) || 0.0,
+                                            "Ki": parseFloat(document.getElementById('cfg-Ki').value) || 0.0,
+                                            "Kd": parseFloat(document.getElementById('cfg-Kd').value) || 0.0,
+                                            "K1": parseFloat(document.getElementById('cfg-K1').value) || 0.0,
+                                            "K2": parseFloat(document.getElementById('cfg-K2').value) || 0.0,
+                                            "K": parseFloat(document.getElementById('cfg-K').value) || 0.0,
+                                            "tau1": parseFloat(document.getElementById('cfg-tau1').value) || 0.0,
+                                            "L": (parseFloat(document.getElementById('cfg-L').value) || 0.0) / 1000.0,
+                                            "fc_lift": parseFloat(document.getElementById('cfg-fc-lift').value) || 0.0,
+                                            "fc_tail": parseFloat(document.getElementById('cfg-fc-tail').value) || 0.0,
+                                            "lift_offset": offsetCh0,
+                                            "tail_offset": offsetCh1,
+                                            "e_int": latestEInt
                                         });
                                     }
 
@@ -2574,6 +2616,7 @@
             const fc_ref = dataView.getFloat32(82, true);
             const mode = dataView.getUint8(86);
             const run_state = dataView.getUint8(87);
+            latestMode = mode;
             
             // Điền các giá trị vào các ô cấu hình trên UI
             document.getElementById('cfg-depth-target').value = depth_target.toFixed(1);
@@ -2703,6 +2746,20 @@
             const u_sw_i = dataView.getFloat32(38, true);
             const estimate_depth = dataView.getFloat32(42, true);
             const tailangle = dataView.getFloat32(46, true);
+
+            // Cập nhật bộ nhớ đệm
+            latestSetpoint = setpoint;
+            latestLiftingAngleTel = liftingangle;
+            latestYPred = y_pred;
+            latestErrorE = e;
+            latestErrorDe = de;
+            latestSlidingS = s;
+            latestControlU = u;
+            latestUEq = u_eq;
+            latestUSw = u_sw;
+            latestUSwI = u_sw_i;
+            latestEstimateDepthTel = estimate_depth;
+            latestTailangleTel = tailangle;
             
             // --- TÍNH TOÁN THỜI GIAN ĐÁP ỨNG ---
             const nowSec = Date.now() / 1000.0;
@@ -2724,6 +2781,16 @@
                 prevDotSetpoint = dot_setpoint;
             }
             prevSetpoint = setpoint;
+
+            // Tính đạo hàm góc tay nâng thực tế bằng phương pháp sai phân số
+            let dot_alpha_raw = 0.0;
+            if (prevLiftingAngle !== null && prevLiftingAngle !== undefined) {
+                dot_alpha_raw = (liftingangle - prevLiftingAngle) / dt;
+            }
+            prevLiftingAngle = liftingangle;
+            latestDotAlphaRaw = dot_alpha_raw;
+            latestDotAlphaRef = dot_setpoint;
+            latestDdotAlphaRef = ddot_setpoint;
 
             // Cập nhật Response Time cho vòng sâu và vòng alpha
             const mode = document.getElementById('cfg-mode').value;
@@ -2758,6 +2825,8 @@
             const p_comp = Kp * e;
             const d_comp = Kd * de;
             const i_comp = s - p_comp - d_comp;
+
+            latestEInt = (Math.abs(Ki) > 1e-4) ? (i_comp / Ki) : 0.0;
 
             updateComponentCard('s-p', p_comp);
             updateComponentCard('s-i', i_comp);

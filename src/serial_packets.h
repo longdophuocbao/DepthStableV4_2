@@ -128,4 +128,32 @@ inline uint8_t calculateChecksumParams(ControllerParamsPacket &packet)
     return sum;
 }
 
+// Cấu trúc gói tin telemetry cho bảng điều khiển GateWifiButton_2 (155 bytes)
+struct __attribute__((__packed__)) SerialTelemetry
+{
+    uint8_t head1 = 0xAA;
+    uint8_t head2 = 0x55;
+    float values[38];
+    uint8_t checksum;
+};
+
+// Cấu trúc gói tin lệnh từ bảng điều khiển GateWifiButton_2 (79 bytes)
+struct __attribute__((__packed__)) SerialCommand
+{
+    uint8_t head1 = 0xAA;
+    uint8_t head2 = 0x55;
+    float values[19];
+    uint8_t checksum;
+};
+
+inline uint8_t calculateChecksumXOR(uint8_t *data, size_t len)
+{
+    uint8_t checksum = 0;
+    for (size_t i = 0; i < len; i++)
+    {
+        checksum ^= data[i];
+    }
+    return checksum;
+}
+
 #endif
