@@ -21,10 +21,12 @@ volatile float g_sp_freq = 0.5f;
 volatile float g_u_direct = 0.0f;
 volatile bool g_model_dirty = true;
 
-volatile float g_offsetCh0 = 0.0f;
-volatile float g_offsetCh1 = 0.0f;
-volatile float g_userOffsetCh0 = -60.0f;
-volatile float g_userOffsetCh1 = 126.0f;
+volatile float g_offsetCh0 = 1947410.0f;
+volatile float g_offsetCh1 = 4231062.0f;
+// volatile float g_offsetCh0 = 0.0f;
+// volatile float g_offsetCh1 = 0.0f;
+volatile float g_userOffsetCh0 = 0.0f;
+volatile float g_userOffsetCh1 = 0.0f;
 
 volatile float g_sp_raw_val = 0.0f;
 volatile float g_e_int = 0.0f;
@@ -61,10 +63,10 @@ SemaphoreHandle_t g_mutex = NULL;
 const float DT = 0.01f;
 const float PWM_MAX_ABS = 255.0f;
 
-const float C_B2 = -0.03521f, C_B1 = 5.36830f, C_B0 = -48.1255f;
-const float C_D2 = -0.03691f, C_D1 = 9.84580f, C_D0 = -75.4150f;
-const float GAIN_DD_DB = 1.7314f;
-const float GAIN_DA_DD = 0.1172f;
+// const float C_B2 = -0.03521f, C_B1 = 5.36830f, C_B0 = -48.1255f;
+// const float C_D2 = -0.03691f, C_D1 = 9.84580f, C_D0 = -75.4150f;
+// const float GAIN_DD_DB = 1.7314f;
+// const float GAIN_DA_DD = 0.1172f;
 
 double calculate_estimate_depth(double liftingange, double tailboardangle)
 {
@@ -75,6 +77,65 @@ double calculate_estimate_depth(double liftingange, double tailboardangle)
     return estimate_depth;
 }
 
+// float get_alpha_ref(float alpha, float beta_actual, float depth_target)
+// {
+//     float beta_pred = C_B2 * alpha * alpha + C_B1 * alpha + C_B0;
+//     float delta_beta = beta_actual - beta_pred;
+//     float depth_nom = C_D2 * alpha * alpha + C_D1 * alpha + C_D0;
+
+//     float dDepth_dAlpha = 2.0f * C_D2 * alpha + C_D1;
+//     float dBeta_dAlpha  = 2.0f * C_B2 * alpha + C_B1;
+
+//     float GAIN_DD_DB_local = dDepth_dAlpha / dBeta_dAlpha;
+//     float GAIN_DA_DD_local = 1.0f / dDepth_dAlpha;
+
+//     float depth_est = depth_nom + GAIN_DD_DB_local * delta_beta;
+//     float depth_err = depth_target - depth_est;
+//     float alpha_ref = alpha + GAIN_DA_DD_local * depth_err;
+
+//     return fmaxf(11.0f, fminf(30.0f, alpha_ref));
+// }
+
+// ==== Hệ số hồi quy bậc 2 từ dữ liệu estimatedepth.xlsx (n=547, quét tĩnh) ====
+// beta_pred(alpha):  R^2 = 0.9998
+const float C_B2 = -0.0167023f, C_B1 = 4.6340706f, C_B0 = -49.3179330f;
+
+// depth_nom(alpha):  R^2 = 0.99997
+const float C_D2 = 0.0092290f, C_D1 = 6.5990612f, C_D0 = -37.9619108f;
+
+// Gain tham chiếu tại alpha trung bình của tập dữ liệu (~21.95 deg)
+// Lưu ý: get_alpha_ref() tự tính lại gain cục bộ theo từng chu kỳ (gain scheduling),
+// nên 2 hằng số này chỉ mang tính khởi tạo/tham chiếu.
+const float GAIN_DD_DB = 1.7954647f;
+const float GAIN_DA_DD = 0.1427731f;
+
+// ==== Hồi quy song biến depth = f(alpha, beta), R^2 = 0.99998 ====
+// depth = a*alpha^2 + b*beta^2 + c*alpha*beta + d*alpha + e*beta + f
+const float DE_A = -3.8634608f;
+const float DE_B = -0.2418334f;
+const float DE_C = 1.9366518f;
+const float DE_D = 91.7192972f;
+const float DE_E = -21.3004734f;
+const float DE_F = -505.4311880f;
+
+// double calculate_estimate_depth(double liftingangle, double tailboardangle)
+// {
+//     if (tailboardangle < 0.5)
+//         return 0.0;
+
+//     double a = liftingangle;
+//     double b = tailboardangle;
+
+//     double estimate_depth = DE_A * a * a + DE_B * b * b + DE_C * a * b + DE_D * a + DE_E * b + DE_F;
+
+//     if (estimate_depth > 150)
+//         estimate_depth = 150;
+//     if (estimate_depth < 0)
+//         estimate_depth = 0;
+
+//     return estimate_depth;
+// }
+
 float get_alpha_ref(float alpha, float beta_actual, float depth_target)
 {
     float beta_pred = C_B2 * alpha * alpha + C_B1 * alpha + C_B0;
@@ -82,7 +143,7 @@ float get_alpha_ref(float alpha, float beta_actual, float depth_target)
     float depth_nom = C_D2 * alpha * alpha + C_D1 * alpha + C_D0;
 
     float dDepth_dAlpha = 2.0f * C_D2 * alpha + C_D1;
-    float dBeta_dAlpha  = 2.0f * C_B2 * alpha + C_B1;
+    float dBeta_dAlpha = 2.0f * C_B2 * alpha + C_B1;
 
     float GAIN_DD_DB_local = dDepth_dAlpha / dBeta_dAlpha;
     float GAIN_DA_DD_local = 1.0f / dDepth_dAlpha;
@@ -299,10 +360,13 @@ void runController()
         // Ánh xạ tín hiệu điều khiển từ dải chuẩn hóa [-1, 1] sang dải xung PWM thực tế [-255, 255]
         float u_out_scaled = u_out_normalized * 255.0f;
         float u_normalized = 0.0f;
-        if (mode == 4) {
+        if (mode == 4)
+        {
             u_out_scaled = u_direct;
             u_normalized = u_direct / 255.0f;
-        } else {
+        }
+        else
+        {
             u_normalized = u_out_normalized;
         }
 
@@ -326,10 +390,10 @@ void runController()
             g_e = e;
             g_de = de;
             g_s = s;
-            g_u = u_out_scaled;            // Quy đổi sang dải PWM thực tế để đẩy lên đồ thị telemetry
-            g_u_eq = u_eq * 255.0f;        // Quy đổi thành phần u_eq sang dải PWM
-            g_u_sw = u_sw * 255.0f;        // Quy đổi thành phần u_sw sang dải PWM
-            g_u_sw_i = u_sw_int * 255.0f;  // Quy đổi thành phần tích phân tích lũy sang dải PWM
+            g_u = u_out_scaled;           // Quy đổi sang dải PWM thực tế để đẩy lên đồ thị telemetry
+            g_u_eq = u_eq * 255.0f;       // Quy đổi thành phần u_eq sang dải PWM
+            g_u_sw = u_sw * 255.0f;       // Quy đổi thành phần u_sw sang dải PWM
+            g_u_sw_i = u_sw_int * 255.0f; // Quy đổi thành phần tích phân tích lũy sang dải PWM
             g_estimate_depth = estimatedepth;
             g_y_pred = y_pred;
             g_dot_alpha_actual_raw = alpha_actual_dot_raw;

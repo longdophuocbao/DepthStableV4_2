@@ -26,10 +26,10 @@
 #define MOTOR_SPEED_INT_PIN 13
 
 // Cấu hình sử dụng giao tiếp Serial với Web Dashboard (data/index.html)
-// #define USE_WEB_DASHBOARD
+#define USE_WEB_DASHBOARD
 
 // Cấu hình sử dụng cổng Serial2 giao tiếp với bảng điều khiển GateWifiButton_2
-#define USE_SERIAL2_PANEL
+// #define USE_SERIAL2_PANEL
 
 #ifdef USE_SERIAL2_PANEL
 // Định nghĩa chân UART2 để giao tiếp với GateWifiButton_2 panel
@@ -38,7 +38,7 @@
 #endif
 
 // ==================== CẤU HÌNH NẠP CODE KHÔNG DÂY (OTA) ====================
-#define USE_OTA
+// #define USE_OTA
 
 #ifdef USE_OTA
 // Chế độ Wi-Fi:
@@ -64,7 +64,7 @@
 // Cấu hình đảo chiều kênh cảm biến
 #define REVERSE_CH0 1
 #define REVERSE_CH1 0
-#define REVERSE_CH2 0
+#define REVERSE_CH2 1
 #define REVERSE_CH3 0
 
 // Khai báo đối tượng ADS1220 dùng chung

@@ -1050,6 +1050,71 @@
             grid-column: 1 / -1;
             width: 100%;
         }
+
+        /* Styles cho Tab Nhận Dạng Hệ Thống SysID */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.6rem 1.25rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            color: #ffffff;
+            gap: 0.5rem;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
+        .btn:active {
+            transform: translateY(0);
+        }
+        .btn-cyan {
+            background: linear-gradient(135deg, var(--accent-cyan), #0891b2);
+            box-shadow: 0 0 10px rgba(6, 182, 212, 0.2);
+        }
+        .btn-green {
+            background: linear-gradient(135deg, var(--accent-green), #059669);
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+        }
+        .btn-red {
+            background: linear-gradient(135deg, var(--accent-red), #dc2626);
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.2);
+        }
+        .btn-grey {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--panel-border);
+            color: var(--text-primary);
+        }
+        .btn-grey:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+        .control-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+            margin-bottom: 0.25rem;
+            display: block;
+        }
+        .control-input {
+            width: 100%;
+            padding: 0.5rem;
+            border-radius: 6px;
+            border: 1px solid var(--panel-border);
+            background: rgba(15, 23, 42, 0.5);
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .control-input:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 8px rgba(6, 182, 212, 0.25);
+        }
     </style>
 </head>
 <body>
@@ -1084,6 +1149,7 @@
         <button id="tab-dashboard" class="tab-btn active" onclick="switchTab('dashboard')">📊 Giám Sát Realtime</button>
         <button id="tab-simulator" class="tab-btn" onclick="switchTab('simulator')">🚜 Mô Phỏng Động Học</button>
         <button id="tab-controller" class="tab-btn" onclick="switchTab('controller')">🎛️ Bộ Điều Khiển PID-SMC</button>
+        <button id="tab-sysid" class="tab-btn" onclick="switchTab('sysid')">🔌 Nhận Dạng Hệ Thống (SysID)</button>
     </div>
 
     <!-- Tab Contents -->
@@ -1898,6 +1964,171 @@
         </div>
     </div>
 
+    <!-- Tab Nhận Dạng Hệ Thống (SysID) -->
+    <div id="content-sysid" class="tab-content">
+        <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; gap: 1.5rem; max-width: 1200px; width: 100%;">
+             <!-- Left Column: Controls & Terminal -->
+             <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                 <!-- General Controls -->
+                 <section class="card" style="padding: 1.5rem;">
+                     <div class="card-header" style="margin-bottom: 1rem;">
+                         <span class="card-icon" style="font-size: 1.5rem;">🔌</span>
+                         <span class="card-title" style="font-size: 1.25rem;">Chế độ Nhận Dạng Hệ Thống (SysID)</span>
+                         <p class="card-subtitle" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">Kích hoạt chế độ giao tiếp với firmware SysID</p>
+                     </div>
+                     <div style="display: flex; flex-direction: column; gap: 1rem;">
+                         <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.03); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid var(--panel-border);">
+                             <label for="sysid-mode-toggle" style="font-weight: 500; font-size: 0.95rem;">Bật Chế độ SysID Mode:</label>
+                             <input type="checkbox" id="sysid-mode-toggle" onchange="toggleSysIDMode(this.checked)" style="width: 22px; height: 22px; cursor: pointer;">
+                         </div>
+                         <div style="display: flex; gap: 1rem;">
+                             <button class="btn btn-red" onclick="sendSysIDCommand('s')" style="flex: 1; padding: 0.8rem; font-weight: bold; font-size: 0.95rem;">🚨 DỪNG KHẨN CẤP (s)</button>
+                         </div>
+                     </div>
+                 </section>
+
+                 <!-- Chirp Sweep Configurations -->
+                 <section class="card" style="padding: 1.5rem;">
+                     <div class="card-header" style="margin-bottom: 1rem;">
+                         <span class="card-icon" style="font-size: 1.5rem;">📈</span>
+                         <span class="card-title" style="font-size: 1.25rem;">Tín hiệu Chirp Sweep (Tần số quét)</span>
+                         <p class="card-subtitle" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">Phát tín hiệu quét tần số Logarithmic Chirp</p>
+                     </div>
+                     <div class="control-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                         <div>
+                             <label class="control-label">f_start (Hz):</label>
+                             <input type="number" id="chirp-f-start" class="control-input" value="0.05" step="0.01" min="0.01">
+                         </div>
+                         <div>
+                             <label class="control-label">f_end (Hz):</label>
+                             <input type="number" id="chirp-f-end" class="control-input" value="5.0" step="0.1" min="0.1">
+                         </div>
+                         <div>
+                             <label class="control-label">Biên độ (0.0 - 1.0):</label>
+                             <input type="number" id="chirp-amp" class="control-input" value="0.25" step="0.01" min="0.01" max="1.0">
+                         </div>
+                         <div>
+                             <label class="control-label">Deadzone (0.0 - 1.0):</label>
+                             <input type="number" id="chirp-offset" class="control-input" value="0.0" step="0.01" min="0.0" max="1.0">
+                         </div>
+                         <div style="grid-column: span 2;">
+                             <label class="control-label">Thời gian chạy (Giây):</label>
+                             <input type="number" id="chirp-duration" class="control-input" value="90" min="5" max="300">
+                         </div>
+                     </div>
+                     <button class="btn btn-cyan" onclick="startChirpSweep()" style="width: 100%; margin-top: 1.25rem; font-weight: bold; padding: 0.8rem; font-size: 0.95rem;">🚀 Bắt đầu Chirp Sweep (w)</button>
+                 </section>
+
+                 <!-- PRMS Configurations -->
+                 <section class="card" style="padding: 1.5rem;">
+                     <div class="card-header" style="margin-bottom: 1rem;">
+                         <span class="card-icon" style="font-size: 1.5rem;">🎲</span>
+                         <span class="card-title" style="font-size: 1.25rem;">Tín hiệu PRMS (Đa mức ngẫu nhiên)</span>
+                         <p class="card-subtitle" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">Pseudo-Random Multi-level Sequence (Roman et al.)</p>
+                     </div>
+                     <div class="control-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                         <div>
+                             <label class="control-label">Biên độ (0.0 - 1.0):</label>
+                             <input type="number" id="prms-amp" class="control-input" value="0.4" step="0.01" min="0.01" max="1.0">
+                         </div>
+                         <div>
+                             <label class="control-label">Deadzone (0.0 - 1.0):</label>
+                             <input type="number" id="prms-offset" class="control-input" value="0.0" step="0.01" min="0.0" max="1.0">
+                         </div>
+                         <div>
+                             <label class="control-label">Clock (ms):</label>
+                             <input type="number" id="prms-clock" class="control-input" value="4000" step="100" min="10">
+                         </div>
+                         <div>
+                             <label class="control-label">Số bit LFSR (n_bits):</label>
+                             <select id="prms-bits" class="control-input" style="background: rgba(15, 23, 42, 0.5); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; padding: 0.5rem; font-size: 0.9rem; width:100%; height: 38px; outline:none;">
+                                 <option value="7">7 (127 bước, ~8.5m)</option>
+                                 <option value="9">9 (511 bước, ~34m)</option>
+                                 <option value="10">10 (1023 bước, ~68m)</option>
+                                 <option value="15">15 (32767 bước, ~36h)</option>
+                             </select>
+                         </div>
+                         <div style="grid-column: span 2;">
+                             <label class="control-label">Hạt giống khởi tạo (Seed):</label>
+                             <input type="number" id="prms-seed" class="control-input" value="1" min="1">
+                         </div>
+                     </div>
+                     <button class="btn btn-cyan" onclick="startPRMSSweep()" style="width: 100%; margin-top: 1.25rem; font-weight: bold; padding: 0.8rem; font-size: 0.95rem;">🚀 Bắt đầu PRMS Sweep (r)</button>
+                 </section>
+
+                 <!-- Manual Control & Test -->
+                 <section class="card" style="padding: 1.5rem;">
+                     <div class="card-header" style="margin-bottom: 1rem;">
+                         <span class="card-icon" style="font-size: 1.5rem;">🕹️</span>
+                         <span class="card-title" style="font-size: 1.25rem;">Điều khiển & Test Thủ Công</span>
+                         <p class="card-subtitle" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">Thử nghiệm PWM trực tiếp</p>
+                     </div>
+                     <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                         <div>
+                             <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                                 <label class="control-label">PWM Thủ công (m):</label>
+                                 <span id="sysid-manual-pwm-val" style="color: var(--accent-cyan); font-weight: bold; font-size: 0.95rem;">0.00</span>
+                             </div>
+                             <input type="range" id="sysid-manual-pwm-slider" min="-1.0" max="1.0" step="0.05" value="0" style="width: 100%; cursor: pointer;" oninput="updateSysIDManualPWM(this.value)">
+                         </div>
+                         <div style="display: flex; gap: 1rem; align-items: flex-end;">
+                             <div style="flex: 1;">
+                                 <label class="control-label">Xung nhịp Test (p) [s]:</label>
+                                 <input type="number" id="sysid-test-pwm-val" class="control-input" value="0.15" step="0.01" min="-1.0" max="1.0">
+                             </div>
+                             <button class="btn btn-cyan" onclick="sendSysIDTestPWM()" style="height: 38px; font-weight: bold; padding: 0.5rem 1rem;">Test PWM 200ms</button>
+                         </div>
+                     </div>
+                 </section>
+             </div>
+
+             <!-- Right Column: Real-time Plot, Terminal Logs, and Export -->
+             <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                 <!-- Realtime Graph -->
+                 <section class="card" style="flex: 1; display: flex; flex-direction: column; padding: 1.5rem; min-height: 400px;">
+                     <div class="card-header" style="margin-bottom: 1rem;">
+                         <span class="card-icon" style="font-size: 1.5rem;">📊</span>
+                         <span class="card-title" style="font-size: 1.25rem;">Đồ Thị Nhận Dạng Realtime</span>
+                         <p class="card-subtitle" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">Góc quay Alpha (độ) và Tín hiệu PWM (%)</p>
+                     </div>
+                     <div style="flex: 1; min-height: 250px; position: relative;">
+                         <canvas id="sysidChart"></canvas>
+                     </div>
+                 </section>
+
+                 <!-- Terminal Terminal Console -->
+                 <section class="card" style="height: 320px; display: flex; flex-direction: column; padding: 1.5rem;">
+                     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                         <div>
+                             <span class="card-icon" style="font-size: 1.5rem;">🖥️</span>
+                             <span class="card-title" style="font-size: 1.25rem; margin-left: 0.25rem;">Cửa Sổ Console (Firmware Logs)</span>
+                             <p class="card-subtitle" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">Các phản hồi ASCII bắt đầu bằng '#' từ ESP32</p>
+                         </div>
+                         <button class="btn btn-grey" onclick="clearSysIDTerminal()" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;">Clear</button>
+                     </div>
+                     <div id="sysid-terminal" style="flex: 1; background: #0b0f19; border: 1px solid var(--border-color); border-radius: 4px; padding: 0.75rem; font-family: monospace; font-size: 0.85rem; color: #39ff14; overflow-y: auto; white-space: pre-wrap; margin-top: 0.5rem; box-shadow: inset 0 0 10px rgba(0,0,0,0.8);"></div>
+                 </section>
+
+                 <!-- Data Logger & CSV Export -->
+                 <section class="card" style="padding: 1.5rem;">
+                     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                         <div>
+                             <span class="card-icon" style="font-size: 1.5rem;">💾</span>
+                             <span class="card-title" style="font-size: 1.25rem; margin-left: 0.25rem;">Ghi Dữ Liệu Nhận Dạng (CSV)</span>
+                             <p class="card-subtitle" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">Dữ liệu thô dùng cho nhận dạng hệ thống</p>
+                         </div>
+                         <span id="sysid-log-count" style="color: var(--accent-cyan); font-weight: bold; font-size: 0.95rem;">0 mẫu ghi</span>
+                     </div>
+                     <div style="display: flex; gap: 1rem;">
+                         <button id="btn-sysid-record-toggle" class="btn btn-cyan" onclick="toggleSysIDRecording()" style="flex: 1; font-weight: bold; padding: 0.8rem; font-size: 0.95rem;">⏺️ Bắt đầu ghi</button>
+                         <button class="btn btn-grey" onclick="clearSysIDLogs()" style="flex: 0.5; padding: 0.8rem; font-size: 0.95rem;">Xóa Log</button>
+                         <button class="btn btn-green" onclick="exportSysIDCSV()" style="flex: 1; font-weight: bold; padding: 0.8rem; font-size: 0.95rem;">📥 Xuất File CSV</button>
+                     </div>
+                 </section>
+             </div>
+        </div>
+    </div>
+
     <footer>
         <p>Phần cứng: ESP32 + ProtoCentral ADS1220 24-bit ADC</p>
         <p style="margin-top: 0.25rem; font-size: 0.75rem; color: rgba(255,255,255,0.2);">© 2026 Developed for Tractor Control System</p>
@@ -2192,26 +2423,51 @@
         }
 
         function downloadCSV() {
-            // Cập nhật danh sách Export Key khớp 100% với MonitorControl.html
-            const outputKeys = [
-                "real_time", "time_s", "y_pred", "est_depth", "mode",
-                "lift_raw", "lift_filt", "tail_raw", "tail_filt", "dot_alpha_raw",
-                "depth_target", "sp_ref", "sp_amp", "sp_freq", "dot_alpha_ref", "ddot_alpha_ref", "alpha_manual", "omega_ref",
-                "e", "de", "s", "u", "u_eq", "u_sw", "u_sw_i",
-                "Kp", "Ki", "Kd", "K1", "K2",
-                "K", "tau1", "L", "fc_lift", "fc_tail", "lift_offset", "tail_offset", "e_int"
-            ];
+            // Kiểm tra xem có đang ở tab Giám Sát Realtime hay Bộ Điều Khiển PID-SMC không
+            const isDashboardTab = document.getElementById('tab-dashboard').classList.contains('active');
+            const isControllerTab = document.getElementById('tab-controller').classList.contains('active');
+
+            let outputKeys;
+            let headers;
+
+            if (isDashboardTab) {
+                // Chỉ lấy góc tay nâng (lọc & thô), tấm chắn (lọc & thô), độ sâu cày xới (lọc & thô), vận tốc (lọc & thô), lệnh điều khiển (kèm thời gian)
+                outputKeys = ["real_time", "time_s", "lift_filt", "lift_raw", "tail_filt", "tail_raw", "ch2_filt", "ch2_raw", "rpm", "ch3_raw", "u"];
+                headers = ["Real_Time", "Time_S", "Goc_Tay_Nang", "Goc_Tay_Nang_Raw", "Tam_Chan", "Tam_Chan_Raw", "Do_Sau_Cay_Xoi", "Do_Sau_Cay_Xoi_Raw", "Van_Toc_RPM", "Van_Toc_Raw", "Lenh_Dieu_Khien"];
+            } else if (isControllerTab) {
+                // Loại bỏ ch2_raw và ch2_filt cho tab Bộ Điều Khiển PID-SMC
+                outputKeys = [
+                    "real_time", "time_s", "y_pred", "est_depth", "mode",
+                    "lift_raw", "lift_filt", "tail_raw", "tail_filt", "dot_alpha_raw",
+                    "depth_target", "sp_ref", "sp_amp", "sp_freq", "dot_alpha_ref", "ddot_alpha_ref", "alpha_manual", "omega_ref",
+                    "e", "de", "s", "u", "u_eq", "u_sw", "u_sw_i",
+                    "Kp", "Ki", "Kd", "K1", "K2",
+                    "K", "tau1", "L", "fc_lift", "fc_tail", "lift_offset", "tail_offset", "e_int"
+                ];
+                headers = outputKeys;
+            } else {
+                // Cập nhật danh sách Export Key khớp 100% với MonitorControl.html cho các tab khác
+                outputKeys = [
+                    "real_time", "time_s", "y_pred", "est_depth", "mode",
+                    "lift_raw", "lift_filt", "tail_raw", "tail_filt", "ch2_raw", "ch2_filt", "dot_alpha_raw",
+                    "depth_target", "sp_ref", "sp_amp", "sp_freq", "dot_alpha_ref", "ddot_alpha_ref", "alpha_manual", "omega_ref",
+                    "e", "de", "s", "u", "u_eq", "u_sw", "u_sw_i",
+                    "Kp", "Ki", "Kd", "K1", "K2",
+                    "K", "tau1", "L", "fc_lift", "fc_tail", "lift_offset", "tail_offset", "e_int"
+                ];
+                headers = outputKeys;
+            }
 
             // Tạo header
-            let csvContent = outputKeys.join(',') + '\n';
+            let csvContent = headers.join(',') + '\n';
 
             // Tạo các dòng dữ liệu
             recordedData.forEach(row => {
                 const values = outputKeys.map(k => {
                     if (row[k] !== undefined) {
                         if (typeof row[k] === 'number') {
-                            if (k === 'lift_raw' || k === 'tail_raw') return Math.round(row[k]);
-                            if (k === 'time_s' || k === 'y_pred' || k === 'est_depth' || k === 'lift_filt' || k === 'tail_filt' || k === 'dot_alpha_raw' || k === 'depth_target' || k === 'sp_ref' || k === 'alpha_manual') {
+                            if (k === 'lift_raw' || k === 'tail_raw' || k === 'ch2_raw' || k === 'ch3_raw') return Math.round(row[k]);
+                            if (k === 'time_s' || k === 'y_pred' || k === 'est_depth' || k === 'lift_filt' || k === 'tail_filt' || k === 'ch2_filt' || k === 'dot_alpha_raw' || k === 'depth_target' || k === 'sp_ref' || k === 'alpha_manual' || k === 'rpm' || k === 'u') {
                                 return row[k].toFixed(2);
                             }
                             return row[k].toFixed(4);
@@ -2303,6 +2559,8 @@
                 let rxBuffer = new Uint8Array(128); // Bộ đệm lớn
                 let rxIndex = 0;
                 let packetCount = 0;
+                let isAsciiMode = false;
+                let asciiBuffer = "";
 
                 while (serialKeepReading) {
                     const { value, done } = await serialReader.read();
@@ -2313,10 +2571,24 @@
                     for (let i = 0; i < value.length; i++) {
                         const byte = value[i];
                         
+                        if (isAsciiMode) {
+                            if (byte === 0x0A) { // Newline '\n'
+                                handleAsciiLine(asciiBuffer);
+                                asciiBuffer = "";
+                                isAsciiMode = false;
+                            } else if (byte !== 0x0D) { // Bỏ qua '\r'
+                                asciiBuffer += String.fromCharCode(byte);
+                            }
+                            continue;
+                        }
+
                         if (rxIndex === 0) {
                             if (byte === 0xAA) {
                                 rxBuffer[0] = byte;
                                 rxIndex = 1;
+                            } else if (byte === 0x23) { // Ký tự '#' báo hiệu dòng ASCII
+                                isAsciiMode = true;
+                                asciiBuffer = "#";
                             }
                             continue;
                         }
@@ -2334,8 +2606,29 @@
                         rxBuffer[rxIndex] = byte;
                         rxIndex++;
                         
+                        // Kiểm tra sớm cho gói SysID (12 bytes)
+                        if (rxBuffer[1] === 0x55 && rxIndex === 12) {
+                            const payload = rxBuffer.subarray(2, 10);
+                            const expectedCrc = (rxBuffer[11] << 8) | rxBuffer[10];
+                            const calcCrc = crc16Ccitt(payload, 8);
+                            if (expectedCrc === calcCrc) {
+                                // Hợp lệ gói tin SysID 12 bytes!
+                                const dataView = new DataView(rxBuffer.buffer);
+                                const t_ms = dataView.getUint32(2, true);
+                                const pwm_raw = dataView.getInt16(6, true);
+                                const alpha_raw = dataView.getInt16(8, true);
+                                
+                                const pwm_pct = pwm_raw / 100.0;
+                                const alpha_deg = alpha_raw / 100.0;
+                                
+                                handleSysIDPacket(t_ms, pwm_pct, alpha_deg);
+                                rxIndex = 0; // Reset sớm
+                                continue;
+                            }
+                        }
+
                         let targetSize = 20;
-                        if (rxBuffer[1] === 0x55) targetSize = 20;
+                        if (rxBuffer[1] === 0x55) targetSize = 20; // Gói cảm biến gốc Tractor là 20 bytes
                         else if (rxBuffer[1] === 0x56) targetSize = 52;
                         else if (rxBuffer[1] === 0x57) targetSize = 89;
                         
@@ -2411,6 +2704,10 @@
                                             "lift_filt": angle,
                                             "tail_raw": rawCh1,
                                             "tail_filt": percent1,
+                                            "ch2_raw": rawCh2,
+                                            "ch2_filt": percent2,
+                                            "rpm": rpm3,
+                                            "ch3_raw": rawCh3,
                                             "dot_alpha_raw": latestDotAlphaRaw,
                                             "depth_target": parseFloat(document.getElementById('cfg-depth-target').value) || 0.0,
                                             "sp_ref": latestSetpoint,
@@ -2449,18 +2746,18 @@
                                         updateUI(parsedData, updateChart);
                                         
                                         if (isRecording) {
-                                            recordBtnText.innerHTML = `<span class="btn-icon">⏹️</span> Dừng (${recordedData.length} mẫu)`;
+                                                recordBtnText.innerHTML = `<span class="btn-icon">⏹️</span> Dừng (${recordedData.length} mẫu)`;
+                                            }
                                         }
+                                    } else if (rxBuffer[1] === 0x56) {
+                                        // 2. Telemetry (52 bytes)
+                                        parseTelemetryPacket(rxBuffer.slice(0, 52));
+                                    } else if (rxBuffer[1] === 0x57) {
+                                        // 3. Params (89 bytes)
+                                        parseParamsPacket(rxBuffer.slice(0, 89));
                                     }
-                                } else if (rxBuffer[1] === 0x56) {
-                                    // 2. Phân tích gói tin telemetry bộ điều khiển (52 bytes)
-                                    parseTelemetryPacket(rxBuffer.slice(0, 52));
-                                } else if (rxBuffer[1] === 0x57) {
-                                    // 3. Phân tích gói tin thông số cấu hình từ ESP32 (89 bytes)
-                                    parseParamsPacket(rxBuffer.slice(0, 89));
-                                }
                             } else {
-                                console.warn("Lỗi checksum gói tin!");
+                                console.warn("Lỗi kiểm tra tính toàn vẹn gói tin!");
                                 errorCount++;
                                 valErrorCount.innerText = errorCount;
                                 errorBadge.style.display = 'flex';
@@ -4154,6 +4451,296 @@
             requestAnimationFrame(drawSimulator);
         }
 
+        // ============================================================
+        //  PHÂN HỆ NHẬN DẠNG HỆ THỐNG (SysID)
+        // ============================================================
+        let isSysIDMode = false;
+        let sysidChart = null;
+        let isSysIDRecording = false;
+        let sysidRecordedData = [];
+        let sysidRecordStartTime = 0;
+
+        function toggleSysIDMode(checked) {
+            isSysIDMode = checked;
+            writeToSysIDTerminal(isSysIDMode ? "# Đã BẬT chế độ SysID Mode. Hệ thống sẽ nhận dạng gói tin 12 bytes." : "# Đã TẮT chế độ SysID Mode. Trở lại giải thuật mặc định.");
+        }
+
+        // Tính toán CRC-16/CCITT polynomial 0x1021, init 0xFFFF
+        function crc16Ccitt(data, len) {
+            let crc = 0xFFFF;
+            for (let i = 0; i < len; i++) {
+                crc ^= data[i] << 8;
+                for (let b = 0; b < 8; b++) {
+                    if ((crc & 0x8000) !== 0) {
+                        crc = ((crc << 1) ^ 0x1021) & 0xFFFF;
+                    } else {
+                        crc = (crc << 1) & 0xFFFF;
+                    }
+                }
+            }
+            return crc;
+        }
+
+        function initSysIDChart() {
+            if (sysidChart) return;
+            const ctx = document.getElementById('sysidChart').getContext('2d');
+            sysidChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'PWM Signal (%)',
+                            data: [],
+                            borderColor: '#06b6d4',
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            fill: false,
+                            yAxisID: 'y-pwm'
+                        },
+                        {
+                            label: 'Góc Alpha (độ)',
+                            data: [],
+                            borderColor: '#a855f7',
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            fill: false,
+                            yAxisID: 'y-alpha'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: { display: true, text: 'Thời gian (giây)', color: '#94a3b8' },
+                            ticks: { color: '#94a3b8' },
+                            grid: { color: 'rgba(255,255,255,0.05)' }
+                        },
+                        'y-pwm': {
+                            type: 'linear',
+                            position: 'left',
+                            title: { display: true, text: 'PWM (%)', color: '#06b6d4' },
+                            min: -100,
+                            max: 100,
+                            ticks: { color: '#06b6d4' },
+                            grid: { color: 'rgba(255,255,255,0.05)' }
+                        },
+                        'y-alpha': {
+                            type: 'linear',
+                            position: 'right',
+                            title: { display: true, text: 'Góc Alpha (độ)', color: '#a855f7' },
+                            min: 0,
+                            max: 50,
+                            ticks: { color: '#a855f7' },
+                            grid: { drawOnChartArea: false }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#f8fafc' } }
+                    }
+                }
+            });
+        }
+
+        // Ghi log ra màn hình console SysID
+        function writeToSysIDTerminal(text) {
+            const term = document.getElementById('sysid-terminal');
+            if (term) {
+                term.textContent += text + "\n";
+                term.scrollTop = term.scrollHeight;
+            }
+        }
+
+        function clearSysIDTerminal() {
+            const term = document.getElementById('sysid-terminal');
+            if (term) term.textContent = "";
+        }
+
+        // Gửi lệnh SysID dạng Nhị phân (0x5C)
+        // Cấu trúc gói 24 bytes: [0x5C, cmd, p1(4), p2(4), p3(4), p4(4), p5(4), checksum, 0xA5]
+        async function sendSysIDBinary(cmdType, p1, p2, p3, p4, p5) {
+            if (!serialPort || !serialWriter) {
+                alert("Chưa kết nối cổng COM! Hãy nhấn 'Kết nối cổng COM' trên Header.");
+                return;
+            }
+            try {
+                const buffer = new ArrayBuffer(24);
+                const view = new DataView(buffer);
+                
+                view.setUint8(0, 0x5C);      // Header
+                view.setUint8(1, cmdType);   // Command type
+                view.setFloat32(2, p1, true);
+                view.setFloat32(6, p2, true);
+                view.setFloat32(10, p3, true);
+                view.setFloat32(14, p4, true);
+                view.setFloat32(18, p5, true);
+                
+                // Tính Checksum (tổng 22 bytes đầu)
+                let checksum = 0;
+                for (let i = 0; i < 22; i++) {
+                    checksum += view.getUint8(i);
+                }
+                view.setUint8(22, checksum & 0xFF);
+                view.setUint8(23, 0xA5);     // End marker
+
+                await serialWriter.write(buffer);
+                
+                // Ánh xạ cmdType ra log
+                const cmdNames = ["STOP", "MANUAL", "TEST", "CHIRP", "PRBS"];
+                const name = cmdNames[cmdType] || "UNKNOWN";
+                writeToSysIDTerminal(`> [BIN] ${name} (${p1.toFixed(3)}, ${p2.toFixed(3)}, ${p3.toFixed(3)}, ${p4.toFixed(3)}, ${p5.toFixed(3)})`);
+            } catch (e) {
+                console.error("Lỗi gửi lệnh SysID nhị phân:", e);
+                writeToSysIDTerminal("# ERR: Gửi lệnh thất bại: " + e.message);
+            }
+        }
+
+        async function sendSysIDCommand(cmdStr) {
+            if (cmdStr === 's') {
+                sendSysIDBinary(0, 0, 0, 0, 0, 0); // Stop
+            } else if (cmdStr === '?') {
+                writeToSysIDTerminal("> ? (Not supported in binary mode)");
+            }
+        }
+
+        // w (Chirp Sweep)
+        function startChirpSweep() {
+            const f_start = parseFloat(document.getElementById('chirp-f-start').value) || 0.05;
+            const f_end = parseFloat(document.getElementById('chirp-f-end').value) || 5.0;
+            const amp = parseFloat(document.getElementById('chirp-amp').value) || 0.25;
+            const offset = parseFloat(document.getElementById('chirp-offset').value) || 0.0;
+            const duration = parseFloat(document.getElementById('chirp-duration').value) || 90;
+
+            sendSysIDBinary(3, f_start, f_end, amp, offset, duration);
+        }
+
+        // r (PRMS Sweep)
+        function startPRMSSweep() {
+            const amp = parseFloat(document.getElementById('prms-amp').value) || 0.4;
+            const offset = parseFloat(document.getElementById('prms-offset').value) || 0.0;
+            const clock = parseFloat(document.getElementById('prms-clock').value) || 4000;
+            const bits = parseFloat(document.getElementById('prms-bits').value) || 7;
+            const seed = parseFloat(document.getElementById('prms-seed').value) || 1;
+
+            sendSysIDBinary(4, amp, offset, clock, bits, seed);
+        }
+
+        // m (Manual PWM)
+        function updateSysIDManualPWM(val) {
+            const numVal = parseFloat(val);
+            document.getElementById('sysid-manual-pwm-val').innerText = numVal.toFixed(2);
+            sendSysIDBinary(1, numVal, 0, 0, 0, 0);
+        }
+
+        // p (Test PWM)
+        function sendSysIDTestPWM() {
+            const testVal = parseFloat(document.getElementById('sysid-test-pwm-val').value) || 0.15;
+            sendSysIDBinary(2, testVal, 0, 0, 0, 0);
+        }
+
+        // Ghi nhận gói tin SysID
+        function handleSysIDPacket(t_ms, pwm_pct, alpha_deg) {
+            const elapsedSeconds = t_ms / 1000.0;
+            
+            if (sysidChart) {
+                sysidChart.data.labels.push(elapsedSeconds);
+                sysidChart.data.datasets[0].data.push(pwm_pct * 100.0);
+                sysidChart.data.datasets[1].data.push(alpha_deg);
+                
+                if (sysidChart.data.labels.length > 500) {
+                    sysidChart.data.labels.shift();
+                    sysidChart.data.datasets[0].data.shift();
+                    sysidChart.data.datasets[1].data.shift();
+                }
+                sysidChart.update('none');
+            }
+            
+            if (isSysIDRecording) {
+                const nowTime = Date.now();
+                const runElapsed = (nowTime - sysidRecordStartTime) / 1000;
+                const now = new Date(nowTime);
+                const realTimeStr = String(now.getHours()).padStart(2, '0') + ":" +
+                    String(now.getMinutes()).padStart(2, '0') + ":" +
+                    String(now.getSeconds()).padStart(2, '0') + ":" +
+                    String(now.getMilliseconds()).padStart(3, '0');
+
+                sysidRecordedData.push({
+                    "real_time": realTimeStr,
+                    "t_ms": t_ms,
+                    "t_sec": elapsedSeconds,
+                    "pwm_pct": pwm_pct * 100.0,
+                    "alpha_deg": alpha_deg
+                });
+                
+                document.getElementById('sysid-log-count').innerText = `${sysidRecordedData.length} mẫu ghi`;
+            }
+        }
+
+        // Ghi log
+        function toggleSysIDRecording() {
+            const btn = document.getElementById('btn-sysid-record-toggle');
+            if (!isSysIDRecording) {
+                sysidRecordedData = [];
+                sysidRecordStartTime = Date.now();
+                isSysIDRecording = true;
+                btn.innerText = "⏹️ Dừng ghi";
+                btn.classList.remove('btn-cyan');
+                btn.classList.add('btn-red');
+                writeToSysIDTerminal("# Bắt đầu ghi log dữ liệu SysID...");
+            } else {
+                isSysIDRecording = false;
+                btn.innerText = "⏺️ Bắt đầu ghi";
+                btn.classList.remove('btn-red');
+                btn.classList.add('btn-cyan');
+                writeToSysIDTerminal(`# Đã dừng ghi. Số lượng bản ghi: ${sysidRecordedData.length}`);
+            }
+        }
+
+        function clearSysIDLogs() {
+            sysidRecordedData = [];
+            document.getElementById('sysid-log-count').innerText = "0 mẫu ghi";
+            if (sysidChart) {
+                sysidChart.data.labels = [];
+                sysidChart.data.datasets[0].data = [];
+                sysidChart.data.datasets[1].data = [];
+                sysidChart.update();
+            }
+            writeToSysIDTerminal("# Đã xóa toàn bộ đồ thị & log.");
+        }
+
+        function exportSysIDCSV() {
+            if (sysidRecordedData.length === 0) {
+                alert("Không có dữ liệu để xuất!");
+                return;
+            }
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "RealTime,Time_MS,Time_Sec,PWM_Pct,Alpha_Deg\n";
+            
+            sysidRecordedData.forEach(row => {
+                csvContent += `${row.real_time},${row.t_ms},${row.t_sec.toFixed(3)},${row.pwm_pct.toFixed(2)},${row.alpha_deg.toFixed(2)}\n`;
+            });
+            
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `sysid_data_${Date.now()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function handleAsciiLine(line) {
+            writeToSysIDTerminal(line);
+            if (line.includes("CHIRP_END") || line.includes("PRMS_END") || line.includes("SWEEP_COMPLETE")) {
+                if (isSysIDRecording) {
+                    toggleSysIDRecording();
+                }
+            }
+        }
+
         // Chuyển đổi giữa các tab
         function switchTab(name) {
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
@@ -4222,6 +4809,30 @@
                     console.error("Lỗi khi chuyển tab Bộ điều khiển:", e);
                     alert("Lỗi khi chuyển tab Bộ điều khiển: " + e.message);
                 }
+            } else if (name === 'sysid') {
+                document.getElementById('tab-sysid').classList.add('active');
+                document.getElementById('content-sysid').classList.add('active');
+                initSysIDChart();
+                
+                // Tắt các chế độ điều khiển khác khi chuyển sang SysID
+                if (isSystemRunning) {
+                    isSystemRunning = false;
+                    updateStartButtonUI();
+                    if (serialPort && serialWriter) {
+                        sendControllerConfig();
+                    }
+                }
+                if (motorEnabled) {
+                    motorEnabled = false;
+                    updateMotorEnableUI();
+                    if (serialPort && serialWriter) {
+                        sendMotorSpeed(0);
+                    }
+                }
+                motorCtrlSlider.setAttribute('disabled', 'true');
+                btnDirFwd.setAttribute('disabled', 'true');
+                btnDirRev.setAttribute('disabled', 'true');
+                btnMotorToggleEn.setAttribute('disabled', 'true');
             }
         }
 
