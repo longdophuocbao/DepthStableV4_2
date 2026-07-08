@@ -57,13 +57,32 @@ void IRAM_ATTR isrLimitRev()
 }
 
 // Biến toàn cục cho SysID
-int g_sysid_mode = 0; // 0: off/manual, 3: chirp, 4: prbs
+int g_sysid_mode = 0; // 0: off/manual, 3: chirp, 4: prbs, 5: aprbs, 6: step
 float g_sysid_p1 = 0, g_sysid_p2 = 0, g_sysid_p3 = 0, g_sysid_p4 = 0, g_sysid_p5 = 0;
 uint32_t g_sysid_start_time = 0;
 uint32_t g_sysid_last_clock_time = 0;
 uint16_t g_sysid_prbs_state = 1;
 float g_sysid_current_pwm = 0.0f;
 bool g_sysid_running = false;
+
+// Biến toàn cục cho APRBS (mode 5)
+uint32_t g_sysid_aprbs_rand_state = 1;
+uint8_t g_sysid_aprbs_hold_min = 1;
+uint8_t g_sysid_aprbs_hold_max = 10;
+uint32_t g_sysid_aprbs_current_hold_cycles = 0;
+uint32_t g_sysid_aprbs_elapsed_cycles = 0;
+float g_sysid_aprbs_current_amp = 0.0f;
+
+float lcg_random_minus1_to_1() {
+    g_sysid_aprbs_rand_state = g_sysid_aprbs_rand_state * 1664525 + 1013904223;
+    return ((float)(g_sysid_aprbs_rand_state & 0xFFFF) / 65535.0f) * 2.0f - 1.0f;
+}
+
+uint32_t lcg_random_range(uint32_t min_val, uint32_t max_val) {
+    if (min_val >= max_val) return min_val;
+    g_sysid_aprbs_rand_state = g_sysid_aprbs_rand_state * 1664525 + 1013904223;
+    return min_val + (g_sysid_aprbs_rand_state % (max_val - min_val + 1));
+}
 
 #ifdef USE_WEB_DASHBOARD
 // Hàm đọc lệnh điều khiển động cơ từ cổng Serial (PC gửi xuống)
@@ -253,6 +272,46 @@ void readSerialCommand()
                                 g_sysid_last_clock_time = millis();
                                 g_sysid_running = true;
                             }
+                            else if (sysCmd == 5) // APRBS
+                            {
+                                g_sysid_mode = 5;
+                                g_sysid_p1 = p1; // Max Amp
+                                g_sysid_p2 = p2; // Deadzone
+                                g_sysid_p3 = p3; // Clock period (ms)
+                                g_sysid_p4 = p4; // Pack of hold_min and hold_max
+                                g_sysid_p5 = p5; // Seed
+                                
+                                g_sysid_aprbs_rand_state = (uint32_t)p5;
+                                if (g_sysid_aprbs_rand_state == 0) g_sysid_aprbs_rand_state = 1;
+                                
+                                uint16_t combined = (uint16_t)p4;
+                                uint8_t hold_min = combined & 0xFF;
+                                uint8_t hold_max = (combined >> 8) & 0xFF;
+                                if (hold_min == 0) hold_min = 1;
+                                if (hold_max < hold_min) hold_max = hold_min;
+                                
+                                g_sysid_aprbs_hold_min = hold_min;
+                                g_sysid_aprbs_hold_max = hold_max;
+                                
+                                g_sysid_aprbs_current_hold_cycles = lcg_random_range(hold_min, hold_max);
+                                g_sysid_aprbs_elapsed_cycles = 0;
+                                g_sysid_aprbs_current_amp = lcg_random_minus1_to_1() * p1;
+                                
+                                g_sysid_start_time = millis();
+                                g_sysid_last_clock_time = millis();
+                                g_sysid_running = true;
+                            }
+                            else if (sysCmd == 6) // STEP
+                            {
+                                g_sysid_mode = 6;
+                                g_sysid_p1 = p1; // Amplitude
+                                g_sysid_p2 = p2; // Deadzone
+                                g_sysid_p3 = p3; // Delay time (ms)
+                                g_sysid_p4 = p4; // Duration time (ms)
+                                g_sysid_p5 = p5; // Unused
+                                g_sysid_start_time = millis();
+                                g_sysid_running = true;
+                            }
                             else if (sysCmd == 1 || sysCmd == 2) // Manual PWM / Test PWM
                             {
                                 g_sysid_mode = 0;
@@ -435,8 +494,8 @@ void sensorReadTask(void *pvParameters)
         // Chạy vòng quét tính toán điều khiển ở Core 0 (tần số 100Hz)
         runController();
 
-        // NẾU BỘ ĐIỀU KHIỂN KHÔNG CHẠY VÀ ĐANG BẬT SYSID (CHIRP/PRBS)
-        if (!g_run_state && g_sysid_running && (g_sysid_mode == 3 || g_sysid_mode == 4))
+        // NẾU BỘ ĐIỀU KHIỂN KHÔNG CHẠY VÀ ĐANG BẬT SYSID (CHIRP/PRBS/APRBS/STEP)
+        if (!g_run_state && g_sysid_running && (g_sysid_mode == 3 || g_sysid_mode == 4 || g_sysid_mode == 5 || g_sysid_mode == 6))
         {
             uint32_t now = millis();
             uint32_t t_ms = now - g_sysid_start_time;
@@ -481,6 +540,49 @@ void sensorReadTask(void *pvParameters)
                 if (base_val > 0) pwm_val = deadzone + base_val;
                 else if (base_val < 0) pwm_val = -deadzone + base_val;
                 else pwm_val = 0;
+            }
+            else if (g_sysid_mode == 5) // APRBS
+            {
+                float amp = g_sysid_p1;
+                float deadzone = g_sysid_p2;
+                uint32_t clock_ms = (uint32_t)g_sysid_p3;
+
+                if (now - g_sysid_last_clock_time >= clock_ms) {
+                    g_sysid_last_clock_time = now;
+                    g_sysid_aprbs_elapsed_cycles++;
+                    
+                    if (g_sysid_aprbs_elapsed_cycles >= g_sysid_aprbs_current_hold_cycles) {
+                        g_sysid_aprbs_elapsed_cycles = 0;
+                        g_sysid_aprbs_current_hold_cycles = lcg_random_range(g_sysid_aprbs_hold_min, g_sysid_aprbs_hold_max);
+                        g_sysid_aprbs_current_amp = lcg_random_minus1_to_1() * amp;
+                    }
+                }
+                
+                float base_val = g_sysid_aprbs_current_amp;
+                if (base_val > 0) pwm_val = deadzone + base_val;
+                else if (base_val < 0) pwm_val = -deadzone + base_val;
+                else pwm_val = 0;
+            }
+            else if (g_sysid_mode == 6) // STEP
+            {
+                float amp = g_sysid_p1;
+                float deadzone = g_sysid_p2;
+                uint32_t delay_ms = (uint32_t)g_sysid_p3;
+                uint32_t duration_ms = (uint32_t)g_sysid_p4;
+
+                if (t_ms < delay_ms) {
+                    pwm_val = 0.0f;
+                } else if (t_ms < (delay_ms + duration_ms)) {
+                    float base_val = amp;
+                    if (base_val > 0) pwm_val = deadzone + base_val;
+                    else if (base_val < 0) pwm_val = -deadzone + base_val;
+                    else pwm_val = 0;
+                } else {
+                    g_sysid_mode = 0;
+                    g_sysid_running = false;
+                    pwm_val = 0.0f;
+                    Serial.println("# STEP_END");
+                }
             }
             
             g_sysid_current_pwm = pwm_val;
@@ -576,7 +678,7 @@ void serialCommTask(void *pvParameters)
         // 4. Truyền dữ liệu cảm biến lên PC qua Serial
         if (hasData)
         {
-            if (!g_run_state && g_sysid_running && (g_sysid_mode == 3 || g_sysid_mode == 4))
+            if (!g_run_state && g_sysid_running && (g_sysid_mode == 3 || g_sysid_mode == 4 || g_sysid_mode == 5 || g_sysid_mode == 6))
             {
                 // Đang chạy SysID (Chirp/PRBS), gửi gói 12 bytes SysID thay vì gói 20 bytes SensorPacket
                 uint8_t sysidBuf[12];

@@ -2056,7 +2056,71 @@
                      <button class="btn btn-cyan" onclick="startPRMSSweep()" style="width: 100%; margin-top: 1.25rem; font-weight: bold; padding: 0.8rem; font-size: 0.95rem;">🚀 Bắt đầu PRMS Sweep (r)</button>
                  </section>
 
-                 <!-- Manual Control & Test -->
+                 <!-- APRBS Configurations -->
+                 <section class="card" style="padding: 1.5rem;">
+                     <div class="card-header" style="margin-bottom: 1rem;">
+                         <span class="card-icon" style="font-size: 1.5rem;">🎲</span>
+                         <span class="card-title" style="font-size: 1.25rem;">Tín hiệu APRBS (Đa mức biên độ ngẫu nhiên)</span>
+                         <p class="card-subtitle" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">Amplitude-modulated Pseudo-Random Binary Sequence</p>
+                     </div>
+                     <div class="control-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                         <div>
+                             <label class="control-label">Biên độ cực đại (0.0 - 1.0):</label>
+                             <input type="number" id="aprbs-amp" class="control-input" value="0.4" step="0.01" min="0.01" max="1.0">
+                         </div>
+                         <div>
+                             <label class="control-label">Deadzone (0.0 - 1.0):</label>
+                             <input type="number" id="aprbs-offset" class="control-input" value="0.0" step="0.01" min="0.0" max="1.0">
+                         </div>
+                         <div>
+                             <label class="control-label">Clock (ms):</label>
+                             <input type="number" id="aprbs-clock" class="control-input" value="4000" step="100" min="10">
+                         </div>
+                         <div>
+                             <label class="control-label">Chu kỳ giữ Min (hold_min):</label>
+                             <input type="number" id="aprbs-hold-min" class="control-input" value="1" min="1" max="255">
+                         </div>
+                         <div>
+                             <label class="control-label">Chu kỳ giữ Max (hold_max):</label>
+                             <input type="number" id="aprbs-hold-max" class="control-input" value="10" min="1" max="255">
+                         </div>
+                         <div>
+                             <label class="control-label">Hạt giống khởi tạo (Seed):</label>
+                             <input type="number" id="aprbs-seed" class="control-input" value="1" min="1">
+                         </div>
+                     </div>
+                     <button class="btn btn-cyan" onclick="startAPRBSSweep()" style="width: 100%; margin-top: 1.25rem; font-weight: bold; padding: 0.8rem; font-size: 0.95rem;">🚀 Bắt đầu APRBS Sweep</button>
+                 </section>
+
+                  <!-- Step Configurations -->
+                  <section class="card" style="padding: 1.5rem;">
+                      <div class="card-header" style="margin-bottom: 1rem;">
+                          <span class="card-icon" style="font-size: 1.5rem;">⚡</span>
+                          <span class="card-title" style="font-size: 1.25rem;">Tín hiệu Step (Kích thích nấc)</span>
+                          <p class="card-subtitle" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">Phát tín hiệu nhảy nấc (Step Input) để đo đáp ứng quá độ</p>
+                      </div>
+                      <div class="control-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                          <div>
+                              <label class="control-label">Biên độ (0.0 - 1.0):</label>
+                              <input type="number" id="step-amp" class="control-input" value="0.3" step="0.01" min="-1.0" max="1.0">
+                          </div>
+                          <div>
+                              <label class="control-label">Deadzone (0.0 - 1.0):</label>
+                              <input type="number" id="step-offset" class="control-input" value="0.0" step="0.01" min="0.0" max="1.0">
+                          </div>
+                          <div>
+                              <label class="control-label">Thời gian trễ (ms):</label>
+                              <input type="number" id="step-delay" class="control-input" value="1000" step="100" min="0">
+                          </div>
+                          <div style="grid-column: span 2;">
+                              <label class="control-label">Thời gian giữ nấc (ms):</label>
+                              <input type="number" id="step-duration" class="control-input" value="5000" step="100" min="100">
+                          </div>
+                      </div>
+                      <button class="btn btn-cyan" onclick="startStepSweep()" style="width: 100%; margin-top: 1.25rem; font-weight: bold; padding: 0.8rem; font-size: 0.95rem;">🚀 Bắt đầu Step Sweep</button>
+                  </section>
+
+                  <!-- Manual Control & Test -->
                  <section class="card" style="padding: 1.5rem;">
                      <div class="card-header" style="margin-bottom: 1rem;">
                          <span class="card-icon" style="font-size: 1.5rem;">🕹️</span>
@@ -4589,7 +4653,7 @@
                 await serialWriter.write(buffer);
                 
                 // Ánh xạ cmdType ra log
-                const cmdNames = ["STOP", "MANUAL", "TEST", "CHIRP", "PRBS"];
+                const cmdNames = ["STOP", "MANUAL", "TEST", "CHIRP", "PRBS", "APRBS", "STEP"];
                 const name = cmdNames[cmdType] || "UNKNOWN";
                 writeToSysIDTerminal(`> [BIN] ${name} (${p1.toFixed(3)}, ${p2.toFixed(3)}, ${p3.toFixed(3)}, ${p4.toFixed(3)}, ${p5.toFixed(3)})`);
             } catch (e) {
@@ -4626,6 +4690,31 @@
             const seed = parseFloat(document.getElementById('prms-seed').value) || 1;
 
             sendSysIDBinary(4, amp, offset, clock, bits, seed);
+        }
+
+        // a (APRBS Sweep)
+        function startAPRBSSweep() {
+            const amp = parseFloat(document.getElementById('aprbs-amp').value) || 0.4;
+            const offset = parseFloat(document.getElementById('aprbs-offset').value) || 0.0;
+            const clock = parseFloat(document.getElementById('aprbs-clock').value) || 4000;
+            const hold_min = parseInt(document.getElementById('aprbs-hold-min').value) || 1;
+            const hold_max = parseInt(document.getElementById('aprbs-hold-max').value) || 10;
+            const seed = parseFloat(document.getElementById('aprbs-seed').value) || 1;
+
+            // Pack hold_min and hold_max into p4: hold_min (0-255) | (hold_max (0-255) << 8)
+            const p4 = (hold_min & 0xFF) | ((hold_max & 0xFF) << 8);
+
+            sendSysIDBinary(5, amp, offset, clock, p4, seed);
+        }
+
+        // s (Step Sweep)
+        function startStepSweep() {
+            const amp = parseFloat(document.getElementById('step-amp').value) || 0.3;
+            const offset = parseFloat(document.getElementById('step-offset').value) || 0.0;
+            const delay = parseFloat(document.getElementById('step-delay').value) || 1000;
+            const duration = parseFloat(document.getElementById('step-duration').value) || 5000;
+
+            sendSysIDBinary(6, amp, offset, delay, duration, 0);
         }
 
         // m (Manual PWM)
@@ -4734,7 +4823,7 @@
 
         function handleAsciiLine(line) {
             writeToSysIDTerminal(line);
-            if (line.includes("CHIRP_END") || line.includes("PRMS_END") || line.includes("SWEEP_COMPLETE")) {
+            if (line.includes("CHIRP_END") || line.includes("PRMS_END") || line.includes("APRBS_END") || line.includes("STEP_END") || line.includes("SWEEP_COMPLETE")) {
                 if (isSysIDRecording) {
                     toggleSysIDRecording();
                 }
