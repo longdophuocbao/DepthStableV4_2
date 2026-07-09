@@ -2165,7 +2165,7 @@
                      <div class="card-header" style="margin-bottom: 1rem;">
                          <span class="card-icon" style="font-size: 1.5rem;">📊</span>
                          <span class="card-title" style="font-size: 1.25rem;">Đồ Thị Nhận Dạng Realtime</span>
-                         <p class="card-subtitle" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">Góc quay Alpha (độ) và Tín hiệu PWM (%)</p>
+                         <p class="card-subtitle" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">Góc quay Alpha (độ), Tín hiệu PWM (%) và Vòng tua động cơ (RPM)</p>
                      </div>
                      <div style="flex: 1; min-height: 250px; position: relative;">
                          <canvas id="sysidChart"></canvas>
@@ -2451,6 +2451,17 @@
         let latestUSw = 0.0;
         let latestUSwI = 0.0;
         let latestEInt = 0.0;
+        let latestDeRaw = 0.0;
+        let latestSCompP = 0.0;
+        let latestSCompI = 0.0;
+        let latestSCompD = 0.0;
+        let latestUeqCompAlpha = 0.0;
+        let latestUeqCompYpred = 0.0;
+        let latestUeqCompRef = 0.0;
+        let latestUeqCompDe = 0.0;
+        let latestUeqCompE = 0.0;
+        let latestUswCompProp = 0.0;
+        let latestUswCompInt = 0.0;
         let prevLiftingAngle = null;
 
         const btnRecord = document.getElementById('btn-record');
@@ -2513,14 +2524,17 @@
                 outputKeys = ["real_time", "time_s", "lift_filt", "lift_raw", "tail_filt", "tail_raw", "ch2_filt", "ch2_raw", "rpm", "ch3_raw", "u"];
                 headers = ["Real_Time", "Time_S", "Goc_Tay_Nang", "Goc_Tay_Nang_Raw", "Tam_Chan", "Tam_Chan_Raw", "Do_Sau_Cay_Xoi", "Do_Sau_Cay_Xoi_Raw", "Van_Toc_RPM", "Van_Toc_Raw", "Lenh_Dieu_Khien"];
             } else if (isControllerTab) {
-                // Loại bỏ ch2_raw và ch2_filt cho tab Bộ Điều Khiển PID-SMC
+                // Thu tất cả dữ liệu (ngoại trừ ch2_raw và ch2_filt)
                 outputKeys = [
                     "real_time", "time_s", "y_pred", "est_depth", "mode",
                     "lift_raw", "lift_filt", "tail_raw", "tail_filt", "dot_alpha_raw",
                     "depth_target", "sp_ref", "sp_amp", "sp_freq", "dot_alpha_ref", "ddot_alpha_ref", "alpha_manual", "omega_ref",
-                    "e", "de", "s", "u", "u_eq", "u_sw", "u_sw_i",
+                    "e", "de", "de_raw", "s", "s_comp_p", "s_comp_i", "s_comp_d",
+                    "u", "u_eq", "ueq_comp_alpha", "ueq_comp_ypred", "ueq_comp_ref", "ueq_comp_de", "ueq_comp_e",
+                    "u_sw", "u_sw_i", "usw_comp_prop", "usw_comp_int",
                     "Kp", "Ki", "Kd", "K1", "K2",
-                    "K", "tau1", "L", "fc_lift", "fc_tail", "lift_offset", "tail_offset", "e_int"
+                    "K", "tau1", "L", "fc_lift", "fc_tail", "lift_offset", "tail_offset", "e_int",
+                    "rpm", "ch3_raw"
                 ];
                 headers = outputKeys;
             } else {
@@ -2798,11 +2812,22 @@
                                             "omega_ref": parseFloat(document.getElementById('cfg-fc-ref').value) || 0.0,
                                             "e": latestErrorE,
                                             "de": latestErrorDe,
+                                            "de_raw": latestDeRaw,
                                             "s": latestSlidingS,
+                                            "s_comp_p": latestSCompP,
+                                            "s_comp_i": latestSCompI,
+                                            "s_comp_d": latestSCompD,
                                             "u": latestControlU,
                                             "u_eq": latestUEq,
+                                            "ueq_comp_alpha": latestUeqCompAlpha,
+                                            "ueq_comp_ypred": latestUeqCompYpred,
+                                            "ueq_comp_ref": latestUeqCompRef,
+                                            "ueq_comp_de": latestUeqCompDe,
+                                            "ueq_comp_e": latestUeqCompE,
                                             "u_sw": latestUSw,
                                             "u_sw_i": latestUSwI,
+                                            "usw_comp_prop": latestUswCompProp,
+                                            "usw_comp_int": latestUswCompInt,
                                             "Kp": parseFloat(document.getElementById('cfg-Kp').value) || 0.0,
                                             "Ki": parseFloat(document.getElementById('cfg-Ki').value) || 0.0,
                                             "Kd": parseFloat(document.getElementById('cfg-Kd').value) || 0.0,
@@ -3130,6 +3155,7 @@
             latestYPred = y_pred;
             latestErrorE = e;
             latestErrorDe = de;
+            latestDeRaw = de_raw;
             latestSlidingS = s;
             latestControlU = u;
             latestUEq = u_eq;
@@ -3204,6 +3230,9 @@
             const i_comp = s - p_comp - d_comp;
 
             latestEInt = (Math.abs(Ki) > 1e-4) ? (i_comp / Ki) : 0.0;
+            latestSCompP = p_comp;
+            latestSCompI = i_comp;
+            latestSCompD = d_comp;
 
             updateComponentCard('s-p', p_comp);
             updateComponentCard('s-i', i_comp);
@@ -3222,6 +3251,11 @@
                 c_e = inv_b * -(Ki / safe_Kd) * e;
                 c_alpha = u_eq - c_ref - c_de - c_e; // a2 * yp là 0
             }
+            latestUeqCompAlpha = c_alpha;
+            latestUeqCompYpred = c_ypred;
+            latestUeqCompRef = c_ref;
+            latestUeqCompDe = c_de;
+            latestUeqCompE = c_e;
 
             updateComponentCard('ueq-1', c_alpha);
             updateComponentCard('ueq-2', c_ypred);
@@ -3237,6 +3271,8 @@
                 c_usw_int = inv_b_Kd * u_sw_i;
                 c_usw_prop = u_sw - c_usw_int;
             }
+            latestUswCompProp = c_usw_prop;
+            latestUswCompInt = c_usw_int;
 
             updateComponentCard('usw-1', c_usw_prop);
             updateComponentCard('usw-2', c_usw_int);
@@ -4602,6 +4638,15 @@
                             pointRadius: 0,
                             fill: false,
                             yAxisID: 'y-alpha'
+                        },
+                        {
+                            label: 'Vòng tua (RPM)',
+                            data: [],
+                            borderColor: '#10b981',
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            fill: false,
+                            yAxisID: 'y-rpm'
                         }
                     ]
                 },
@@ -4631,6 +4676,13 @@
                             min: 0,
                             max: 50,
                             ticks: { color: '#a855f7' },
+                            grid: { drawOnChartArea: false }
+                        },
+                        'y-rpm': {
+                            type: 'linear',
+                            position: 'right',
+                            title: { display: true, text: 'Vòng tua (RPM)', color: '#10b981' },
+                            ticks: { color: '#10b981' },
                             grid: { drawOnChartArea: false }
                         }
                     },
@@ -4770,11 +4822,13 @@
                 sysidChart.data.labels.push(elapsedSeconds);
                 sysidChart.data.datasets[0].data.push(pwm_pct * 100.0);
                 sysidChart.data.datasets[1].data.push(alpha_deg);
+                sysidChart.data.datasets[2].data.push(latestMotorRpm);
                 
                 if (sysidChart.data.labels.length > 500) {
                     sysidChart.data.labels.shift();
                     sysidChart.data.datasets[0].data.shift();
                     sysidChart.data.datasets[1].data.shift();
+                    sysidChart.data.datasets[2].data.shift();
                 }
                 sysidChart.update('none');
             }
@@ -4828,6 +4882,7 @@
                 sysidChart.data.labels = [];
                 sysidChart.data.datasets[0].data = [];
                 sysidChart.data.datasets[1].data = [];
+                sysidChart.data.datasets[2].data = [];
                 sysidChart.update();
             }
             writeToSysIDTerminal("# Đã xóa toàn bộ đồ thị & log.");
