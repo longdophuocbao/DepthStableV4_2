@@ -42,6 +42,7 @@ extern volatile float g_fc_lifting, g_fc_tailboard, g_omega_ref, g_fc_de;
 extern volatile float g_liftingangle;
 extern volatile float g_e;
 extern volatile float g_de;
+extern volatile float g_de_raw;
 extern volatile float g_s;
 extern volatile float g_u;
 extern volatile float g_u_eq;

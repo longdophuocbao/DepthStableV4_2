@@ -26,6 +26,7 @@ struct __attribute__((__packed__)) ControllerTelemetryPacket
     float y_pred;
     float e;
     float de;
+    float de_raw; // Đạo hàm sai số trước lọc
     float s;
     float u;
     float u_eq;

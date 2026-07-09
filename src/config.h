@@ -26,10 +26,10 @@
 #define MOTOR_SPEED_INT_PIN 13
 
 // Cấu hình sử dụng giao tiếp Serial với Web Dashboard (data/index.html)
-#define USE_WEB_DASHBOARD
+// #define USE_WEB_DASHBOARD
 
 // Cấu hình sử dụng cổng Serial2 giao tiếp với bảng điều khiển GateWifiButton_2
-// #define USE_SERIAL2_PANEL
+#define USE_SERIAL2_PANEL
 
 #ifdef USE_SERIAL2_PANEL
 // Định nghĩa chân UART2 để giao tiếp với GateWifiButton_2 panel

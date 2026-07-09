@@ -40,6 +40,7 @@ volatile float g_fc_lifting = 10.0f, g_fc_tailboard = 10.0f, g_omega_ref = 8.0f,
 volatile float g_liftingangle = 0.0f;
 volatile float g_e = 0.0f;
 volatile float g_de = 0.0f;
+volatile float g_de_raw = 0.0f;
 volatile float g_s = 0.0f;
 volatile float g_u = 0.0f;
 volatile float g_u_eq = 0.0f;
@@ -327,6 +328,7 @@ void runController()
         float alpha_actual_dot = filterAlpha_actual_dot.update(alpha_actual_dot_raw);
 
         float e = y_pred - alpha_ref, de = alpha_actual_dot - dot_alpha_ref;
+        float de_raw = alpha_actual_dot_raw - dot_alpha_ref;
         e = constrain(e, -40.0f, 40.0f);
         g_e_int = constrain(g_e_int + e * DT, -2.0f, 2.0f);
 
@@ -389,6 +391,7 @@ void runController()
             g_liftingangle = liftingangle;
             g_e = e;
             g_de = de;
+            g_de_raw = de_raw;
             g_s = s;
             g_u = u_out_scaled;           // Quy đổi sang dải PWM thực tế để đẩy lên đồ thị telemetry
             g_u_eq = u_eq * 255.0f;       // Quy đổi thành phần u_eq sang dải PWM
@@ -427,6 +430,7 @@ void runController()
             g_liftingangle = liftingangle;
             g_e = e;
             g_de = 0.0f;
+            g_de_raw = 0.0f;
             g_s = 0.0f;
             g_u = 0.0f;
             g_u_eq = 0.0f;

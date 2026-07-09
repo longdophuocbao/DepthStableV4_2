@@ -741,6 +741,27 @@
             .controller-grid {
                 grid-template-columns: 420px 1fr;
             }
+            .controller-left-panel {
+                position: sticky;
+                top: 1.5rem;
+                align-self: start;
+                z-index: 10;
+                max-height: calc(100vh - 3rem);
+                overflow-y: auto;
+            }
+            .controller-left-panel::-webkit-scrollbar {
+                width: 4px;
+            }
+            .controller-left-panel::-webkit-scrollbar-track {
+                background: transparent;
+            }
+            .controller-left-panel::-webkit-scrollbar-thumb {
+                background: rgba(255, 255, 255, 0.1);
+                border-radius: 4px;
+            }
+            .controller-left-panel::-webkit-scrollbar-thumb:hover {
+                background: rgba(255, 255, 255, 0.25);
+            }
         }
 
         .config-form-group {
@@ -1160,9 +1181,8 @@
             <div class="card-header">
                 <h2 class="card-title">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent-cyan)"><circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.9 2.9"/><circle cx="12" cy="12" r="1"/></svg>
-                    Cảm Biến Góc Tay Nâng WDD35D
+                    Lifting sensor
                 </h2>
-                <p class="card-subtitle">Góc quay tay nâng hạ thiết bị (Kênh AIN0)</p>
             </div>
 
             <div class="gauge-container">
@@ -1188,7 +1208,7 @@
                     <!-- Màn hình số hiển thị góc -->
                     <div class="gauge-value-display">
                         <div id="val-angle" class="gauge-value">0.0°</div>
-                        <div class="gauge-unit">ĐỘ (DEGREE)</div>
+                        <div class="gauge-unit">deg</div>
                     </div>
                 </div>
 
@@ -1197,9 +1217,8 @@
                     <button class="calib-btn" onclick="setZero(0)" title="Đặt vị trí hiện tại làm mốc 0">Set 0</button>
                     <button class="calib-btn reset" id="btn-reset-0" onclick="resetZero(0)" style="display: none;" title="Xóa mốc 0">Reset</button>
                     <div style="display: flex; align-items: center; gap: 0.35rem; margin-left: auto;">
-                        <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500;">Bù (Offset):</span>
+                        <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500;">Offset:</span>
                         <input type="number" id="input-offset-val-0" value="0" step="0.1" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.2rem 0.4rem; border-radius: 6px; font-size: 0.75rem; width: 60px; text-align: center; outline: none; font-family: monospace;" oninput="updateUserOffset(0, this.value)">
-                        <span style="font-size: 0.75rem; color: var(--text-secondary);">°</span>
                     </div>
                 </div>
             </div>
@@ -1210,16 +1229,15 @@
             <div class="card-header">
                 <h2 class="card-title">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent-purple)"><path d="m3 3 18 18"/><path d="M21 3h-6"/><path d="M21 3v6"/><path d="M3 21h6"/><path d="M3 21v-6"/></svg>
-                    Cảm Biến Tuyến Tính (Linear)
+                    Tailboard sensor
                 </h2>
-                <p class="card-subtitle">Vị trí tấm chắn bùn sau (Tailboard) & Độ sâu cày xới</p>
             </div>
 
             <div class="linear-container">
                 <!-- Biến trở Linear 1 (AIN1) -->
                 <div class="linear-item">
                     <div class="linear-label-row">
-                        <span class="linear-name">Tấm Chắn Bùn Sau (Tailboard - Linear 1)</span>
+                        <span class="linear-name">Tailboard</span>
                         <div class="linear-value-group">
                             <span id="val-ch1-percent" class="linear-val-percent">0.0%</span>
                             <span id="raw-ch1" class="linear-val-raw">(Raw: 0)</span>
@@ -1229,19 +1247,11 @@
                         <div id="fill-ch1" class="track-fill ch1"></div>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.25rem;">
-                        <div class="ruler-marks" style="flex-grow: 1; margin-top: 0;">
-                            <span class="ruler-mark">0° (Đóng)</span>
-                            <span class="ruler-mark">10°</span>
-                            <span class="ruler-mark">20°</span>
-                            <span class="ruler-mark">30°</span>
-                            <span class="ruler-mark">40° (Mở rộng)</span>
-                        </div>
                         <div style="display: flex; gap: 0.35rem; margin-left: 1rem; align-items: center;">
                             <button class="calib-btn-small" onclick="setZero(1)" title="Đặt vị trí hiện tại làm mốc 0">Set 0</button>
                             <button class="calib-btn-small reset" id="btn-reset-1" onclick="resetZero(1)" style="display: none;" title="Xóa mốc 0">Reset</button>
-                            <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500; margin-left: 0.5rem;">Bù:</span>
+                            <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500; margin-left: 0.5rem;">Offset:</span>
                             <input type="number" id="input-offset-val-1" value="0" step="0.1" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.15rem 0.3rem; border-radius: 6px; font-size: 0.75rem; width: 50px; text-align: center; outline: none; font-family: monospace;" oninput="updateUserOffset(1, this.value)">
-                            <span style="font-size: 0.75rem; color: var(--text-secondary);">°</span>
                         </div>
                     </div>
                 </div>
@@ -1249,7 +1259,7 @@
                 <!-- Biến trở Linear 2 (AIN2) -->
                 <div class="linear-item">
                     <div class="linear-label-row">
-                        <span class="linear-name">Độ Sâu Cày Xới (Depth - Linear 2)</span>
+                        <span class="linear-name">Measure Depth</span>
                         <div class="linear-value-group">
                             <span id="val-ch2-percent" class="linear-val-percent ch2">0.0%</span>
                             <span id="raw-ch2" class="linear-val-raw">(Raw: 0)</span>
@@ -1259,19 +1269,11 @@
                         <div id="fill-ch2" class="track-fill ch2"></div>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.25rem;">
-                        <div class="ruler-marks" style="flex-grow: 1; margin-top: 0;">
-                            <span class="ruler-mark">0% (Nâng cao)</span>
-                            <span class="ruler-mark">25%</span>
-                            <span class="ruler-mark">50%</span>
-                            <span class="ruler-mark">75%</span>
-                            <span class="ruler-mark">100% (Hạ sâu)</span>
-                        </div>
                         <div style="display: flex; gap: 0.35rem; margin-left: 1rem; align-items: center;">
                             <button class="calib-btn-small ch2" onclick="setZero(2)" title="Đặt vị trí hiện tại làm mốc 0">Set 0</button>
                             <button class="calib-btn-small reset" id="btn-reset-2" onclick="resetZero(2)" style="display: none;" title="Xóa mốc 0">Reset</button>
-                            <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500; margin-left: 0.5rem;">Bù:</span>
+                            <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500; margin-left: 0.5rem;">Offset:</span>
                             <input type="number" id="input-offset-val-2" value="0" step="0.1" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.15rem 0.3rem; border-radius: 6px; font-size: 0.75rem; width: 50px; text-align: center; outline: none; font-family: monospace;" oninput="updateUserOffset(2, this.value)">
-                            <span style="font-size: 0.75rem; color: var(--text-secondary);">%</span>
                         </div>
                     </div>
                 </div>
@@ -1285,7 +1287,6 @@
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent-red)"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
                     Vận Tốc Động Cơ (RPM)
                 </h2>
-                <p class="card-subtitle">Đo vận tốc quay trục động cơ (Kênh AIN3 - Ref 5V)</p>
             </div>
 
             <div class="gauge-container">
@@ -1319,7 +1320,7 @@
                     <button class="calib-btn ch3" onclick="setZero(3)" title="Đặt tốc độ hiện tại làm mốc 0">Set 0</button>
                     <button class="calib-btn reset ch3" id="btn-reset-3" onclick="resetZero(3)" style="display: none;" title="Xóa mốc 0">Reset</button>
                     <div style="display: flex; align-items: center; gap: 0.35rem; margin-left: auto;">
-                        <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500;">Bù (Offset):</span>
+                        <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500;">Offset:</span>
                         <input type="number" id="input-offset-val-3" value="0" step="10" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.2rem 0.4rem; border-radius: 6px; font-size: 0.75rem; width: 70px; text-align: center; outline: none; font-family: monospace;" oninput="updateUserOffset(3, this.value)">
                         <span style="font-size: 0.75rem; color: var(--text-secondary);">RPM</span>
                     </div>
@@ -1555,7 +1556,7 @@
     <div id="content-controller" class="tab-content">
         <div class="controller-grid">
             <!-- Panel Trái: Cấu hình Bộ Điều Khiển -->
-            <div class="card" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
+            <div class="card controller-left-panel" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
                 <div class="card-header" style="margin-bottom: 0.5rem;">
                     <span class="card-icon">🎛️</span>
                     <span class="card-title">Cấu hình Bộ Điều Khiển</span>
@@ -1959,6 +1960,17 @@
                             <canvas id="chartTailboard"></canvas>
                         </div>
                     </div>
+
+                    <!-- Chart 11: de (Before vs After Filter) -->
+                    <div class="card chart-card-wide" style="padding: 1.5rem; height: 320px;">
+                        <div class="card-header" style="margin-bottom: 0.5rem;">
+                            <span class="card-icon">〽️</span>
+                            <span class="card-title">Đạo Hàm Sai Số de (Trước vs Sau Filter)</span>
+                        </div>
+                        <div style="flex: 1; min-height: 210px; position: relative;">
+                            <canvas id="chartDe"></canvas>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -2342,6 +2354,7 @@
         let chartUswComponents = null;
         let chartLifting = null;
         let chartTailboard = null;
+        let chartDe = null;
 
         // Biến phục vụ tính toán thành phần & Response Time
         let latestRotaryAngle = 0.0;
@@ -2400,6 +2413,7 @@
         let latestRawCh1 = 0;
         let latestRawCh2 = 0;
         let latestRawCh3 = 0;
+        let latestMotorRpm = 0.0;
 
         // Offset giá trị 0 của các cảm biến (Đọc từ localStorage)
         let offsetCh0 = parseInt(localStorage.getItem('offsetCh0')) || 0;
@@ -2693,7 +2707,7 @@
 
                         let targetSize = 20;
                         if (rxBuffer[1] === 0x55) targetSize = 20; // Gói cảm biến gốc Tractor là 20 bytes
-                        else if (rxBuffer[1] === 0x56) targetSize = 52;
+                        else if (rxBuffer[1] === 0x56) targetSize = 56;
                         else if (rxBuffer[1] === 0x57) targetSize = 89;
                         
                         if (rxIndex === targetSize) {
@@ -2736,6 +2750,7 @@
                                     
                                     latestRotaryAngle = angle;
                                     latestTailPercent = percent1;
+                                    latestMotorRpm = rpm3;
 
                                     const limitFwd = (limitStatus & 0x01) !== 0;
                                     const limitRev = (limitStatus & 0x02) !== 0;
@@ -2814,8 +2829,8 @@
                                             }
                                         }
                                     } else if (rxBuffer[1] === 0x56) {
-                                        // 2. Telemetry (52 bytes)
-                                        parseTelemetryPacket(rxBuffer.slice(0, 52));
+                                        // 2. Telemetry (56 bytes)
+                                        parseTelemetryPacket(rxBuffer.slice(0, 56));
                                     } else if (rxBuffer[1] === 0x57) {
                                         // 3. Params (89 bytes)
                                         parseParamsPacket(rxBuffer.slice(0, 89));
@@ -3100,13 +3115,14 @@
             const y_pred = dataView.getFloat32(10, true);
             const e = dataView.getFloat32(14, true);
             const de = dataView.getFloat32(18, true);
-            const s = dataView.getFloat32(22, true);
-            const u = dataView.getFloat32(26, true);
-            const u_eq = dataView.getFloat32(30, true);
-            const u_sw = dataView.getFloat32(34, true);
-            const u_sw_i = dataView.getFloat32(38, true);
-            const estimate_depth = dataView.getFloat32(42, true);
-            const tailangle = dataView.getFloat32(46, true);
+            const de_raw = dataView.getFloat32(22, true);
+            const s = dataView.getFloat32(26, true);
+            const u = dataView.getFloat32(30, true);
+            const u_eq = dataView.getFloat32(34, true);
+            const u_sw = dataView.getFloat32(38, true);
+            const u_sw_i = dataView.getFloat32(42, true);
+            const estimate_depth = dataView.getFloat32(46, true);
+            const tailangle = dataView.getFloat32(50, true);
 
             // Cập nhật bộ nhớ đệm
             latestSetpoint = setpoint;
@@ -3244,13 +3260,14 @@
             pushChartPoint(chartUswComponents, [c_usw_prop, c_usw_int], timeStr);
             pushChartPoint(chartLifting, [raw_lift, liftingangle], timeStr);
             pushChartPoint(chartTailboard, [raw_tail, tailangle], timeStr);
+            pushChartPoint(chartDe, [de_raw, de], timeStr);
 
             // Cập nhật tất cả biểu đồ (Giới hạn tốc độ vẽ - Throttling)
             ctrlUpdateCounter++;
             if (ctrlUpdateCounter >= 10) {
                 const allCharts = [
                     chartDepth, chartAlpha, chartControl, chartSliding, chartSComponents,
-                    chartUeq, chartUeqComponents, chartUsw, chartUswComponents, chartLifting, chartTailboard
+                    chartUeq, chartUeqComponents, chartUsw, chartUswComponents, chartLifting, chartTailboard, chartDe
                 ];
                 allCharts.forEach(c => {
                     if (c) c.update('none');
@@ -3466,6 +3483,21 @@
                     options: commonOptions
                 });
 
+                // 12. Chart de Compare
+                console.log("Initializing chartDe...");
+                const ctxDe = document.getElementById('chartDe').getContext('2d');
+                chartDe = new Chart(ctxDe, {
+                    type: 'line',
+                    data: {
+                        labels: Array(MAX_CTRL_CHART_POINTS).fill(''),
+                        datasets: [
+                            { label: 'de Raw (Trước Filter)', borderColor: '#ef4444', borderDash: [2, 2], data: Array(MAX_CTRL_CHART_POINTS).fill(0) },
+                            { label: 'de Filter (Sau Filter)', borderColor: '#0ea5e9', data: Array(MAX_CTRL_CHART_POINTS).fill(0) }
+                        ]
+                    },
+                    options: commonOptions
+                });
+
                 controllerChart = true;
                 console.log("initControllerChart completed successfully.");
             } catch (e) {
@@ -3518,7 +3550,7 @@
             // Danh sách tất cả biểu đồ của Controller
             const allCharts = [
                 chartDepth, chartAlpha, chartControl, chartSliding, chartSComponents,
-                chartUeq, chartUeqComponents, chartUsw, chartUswComponents, chartLifting, chartTailboard
+                chartUeq, chartUeqComponents, chartUsw, chartUswComponents, chartLifting, chartTailboard, chartDe
             ];
             
             allCharts.forEach(chart => {
@@ -4761,7 +4793,8 @@
                     "t_ms": t_ms,
                     "t_sec": elapsedSeconds,
                     "pwm_pct": pwm_pct * 100.0,
-                    "alpha_deg": alpha_deg
+                    "alpha_deg": alpha_deg,
+                    "motor_rpm": latestMotorRpm
                 });
                 
                 document.getElementById('sysid-log-count').innerText = `${sysidRecordedData.length} mẫu ghi`;
@@ -4806,10 +4839,10 @@
                 return;
             }
             let csvContent = "data:text/csv;charset=utf-8,";
-            csvContent += "RealTime,Time_MS,Time_Sec,PWM_Pct,Alpha_Deg\n";
+            csvContent += "RealTime,Time_MS,Time_Sec,PWM_Pct,Alpha_Deg,Motor_RPM\n";
             
             sysidRecordedData.forEach(row => {
-                csvContent += `${row.real_time},${row.t_ms},${row.t_sec.toFixed(3)},${row.pwm_pct.toFixed(2)},${row.alpha_deg.toFixed(2)}\n`;
+                csvContent += `${row.real_time},${row.t_ms},${row.t_sec.toFixed(3)},${row.pwm_pct.toFixed(2)},${row.alpha_deg.toFixed(2)},${row.motor_rpm !== undefined ? row.motor_rpm.toFixed(2) : '0.00'}\n`;
             });
             
             const encodedUri = encodeURI(csvContent);
