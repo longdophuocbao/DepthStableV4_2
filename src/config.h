@@ -8,14 +8,22 @@
 #define ADS1220_CS_PIN 5
 #define ADS1220_DRDY_PIN 4
 
-// Định nghĩa chân điều khiển động cơ
-#define MOTOR_CONTROL_PIN 25
-#define MOTOR_DIR_PIN 26
-#define MOTOR_EN_PIN 27
+// // Định nghĩa chân điều khiển động cơ
+// #define MOTOR_CONTROL_PIN 25
+// #define MOTOR_DIR_PIN 26
+// #define MOTOR_EN_PIN 27
 
-// Dải giới hạn PWM hoạt động thực tế
-#define MOTOR_MIN_PWM_ACTIVE 244
-#define MOTOR_MAX_PWM_ACTIVE 255
+// // Dải giới hạn PWM hoạt động thực tế
+// #define MOTOR_MIN_PWM_ACTIVE 244
+// #define MOTOR_MAX_PWM_ACTIVE 255
+
+// H-bridge: 2 kênh PWM độc lập
+#define PIN_MOTOR_IN1 25 // chân PWM kênh thuận
+#define PIN_MOTOR_IN2 26 // chân PWM kênh nghịch
+
+#define PWM_FREQ_HZ 20000
+#define PWM_BITS 10
+#define PWM_MAX_ABS 0.95f
 
 // Chân công tắc giới hạn hành trình
 #define LIMIT_SWITCH_FWD_PIN 33
@@ -26,10 +34,10 @@
 #define MOTOR_SPEED_INT_PIN 13
 
 // Cấu hình sử dụng giao tiếp Serial với Web Dashboard (data/index.html)
-// #define USE_WEB_DASHBOARD
+#define USE_WEB_DASHBOARD
 
 // Cấu hình sử dụng cổng Serial2 giao tiếp với bảng điều khiển GateWifiButton_2
-#define USE_SERIAL2_PANEL
+// #define USE_SERIAL2_PANEL
 
 #ifdef USE_SERIAL2_PANEL
 // Định nghĩa chân UART2 để giao tiếp với GateWifiButton_2 panel

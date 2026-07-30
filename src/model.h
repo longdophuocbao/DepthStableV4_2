@@ -4,12 +4,14 @@
 #include <Arduino.h>
 #include <vector>
 
-class FirstOrderModel {
+class FirstOrderIntegratedModelWithDelay {
 public:
-    float K = 35.0f;
-    float tau1 = 1.224f;
-    float L = 0.0033f;
+    float K = 8.23f;
+    float tau1 = 0.49f;
+    float L = 0.033f;
     float y = 0.0f;
+    float v = 0.0f; // Vận tốc góc nâng (khâu tích phân)
+
 
     std::vector<float> u_history;
     size_t delay_steps = 0;

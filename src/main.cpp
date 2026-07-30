@@ -6,7 +6,7 @@
 #include "filters.h"
 #include "model.h"
 #include "controller.h"
-#include "sysid.h"
+
 
 #ifdef USE_OTA
 #include <WiFi.h>
@@ -57,7 +57,7 @@ void IRAM_ATTR isrLimitRev()
     limitRevActive = (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
 }
 
-// (SysID globals and helpers moved to sysid.h/sysid.cpp)
+
 
 #ifdef USE_WEB_DASHBOARD
 // Hàm đọc lệnh điều khiển động cơ từ cổng Serial (PC gửi xuống)
@@ -80,50 +80,32 @@ void readSerialCommand()
                     currentDir = dir & 0x01; // Bit 0: Chiều quay
                     motorEnabledState = (dir & 0x02) != 0; // Bit 1: Trạng thái Enable động cơ
 
-                    // Đọc trạng thái giới hạn hành trình (kết hợp flag ngắt và đọc chân)
-                    bool fwdLimit = limitFwdActive || (digitalRead(LIMIT_SWITCH_FWD_PIN) == HIGH);
-                    bool revLimit = limitRevActive || (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
+                    // Đọc trạng thái giới hạn hành trình trực tiếp từ chân vật lý để tránh bị kẹt khóa
+                    bool fwdLimit = (digitalRead(LIMIT_SWITCH_FWD_PIN) == HIGH);
+                    bool revLimit = (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
                     limitFwdActive = fwdLimit;
                     limitRevActive = revLimit;
+
 
                     // Chỉ cho phép điều khiển thủ công từ Serial nếu Bộ điều khiển không hoạt động
                     if (!g_run_state)
                     {
                         if ((currentDir == 1 && fwdLimit) || (currentDir == 0 && revLimit))
                         {
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
-                            ledcWrite(MOTOR_CONTROL_PIN, 255); // Dừng (mạch ngược)
-#else
-                            ledcWrite(0, 255);
-#endif
-                            digitalWrite(MOTOR_EN_PIN, LOW);
+                            driveActuator(0.0f);
                         }
                         else
                         {
-                            digitalWrite(MOTOR_DIR_PIN, currentDir ? LOW : HIGH);
-
+                            float pwm_val = 0.0f;
                             if (motorEnabledState && currentSpeed > 0)
                             {
-                                digitalWrite(MOTOR_EN_PIN, HIGH);
+                                pwm_val = (float)currentSpeed / 255.0f * PWM_MAX_ABS;
+                                if (currentDir == 0) // Reverse/Lùi
+                                {
+                                    pwm_val = -pwm_val;
+                                }
                             }
-                            else
-                            {
-                                digitalWrite(MOTOR_EN_PIN, LOW);
-                            }
-
-                            uint8_t pin_pwm = 255;
-                            if (currentSpeed > 0)
-                            {
-                                uint16_t range = MOTOR_MAX_PWM_ACTIVE - MOTOR_MIN_PWM_ACTIVE;
-                                uint16_t active_duty = MOTOR_MIN_PWM_ACTIVE + ((uint32_t)(currentSpeed - 1) * range) / 254;
-                                pin_pwm = 255 - active_duty;
-                            }
-
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
-                            ledcWrite(MOTOR_CONTROL_PIN, pin_pwm);
-#else
-                            ledcWrite(0, pin_pwm);
-#endif
+                            driveActuator(pwm_val);
                         }
                     }
                 }
@@ -180,9 +162,9 @@ void readSerialCommand()
                         g_run_state = (g_mode == 4) ? true : (cfg.run_state != 0);
                         
                         // Cập nhật lại các tham số tần số cắt bộ lọc động
-                        filterLifting.reinit(g_fc_lifting, 500.0f);
-                        filterTailboard.reinit(g_fc_tailboard, 500.0f);
-                        filterAlpha_actual_dot.reinit(g_fc_de, 500.0f);
+                        filterLifting.reinit(g_fc_lifting, 100.0f);
+                        filterTailboard.reinit(g_fc_tailboard, 100.0f);
+                        filterAlpha_actual_dot.reinit(g_fc_de, 100.0f);
                         refFilter.reinit(g_omega_ref, 1.0f);
 
                         g_model_dirty = true;
@@ -196,10 +178,7 @@ void readSerialCommand()
                 break;
             }
         }
-        else if (Serial.peek() == 0x5C)
-        {
-            parseSysIDSerialCommand();
-        }
+
         else
         {
             Serial.read(); // Byte rác
@@ -325,8 +304,7 @@ void sensorReadTask(void *pvParameters)
         // Chạy vòng quét tính toán điều khiển ở Core 0 (tần số 100Hz)
         runController();
 
-        // Cập nhật tín hiệu quét SysID và điều khiển động cơ nếu được kích hoạt
-        updateSysIDLoop();
+
 
         // Đợi đến chu kỳ tiếp theo
         vTaskDelayUntil(&xLastWakeTime, xFrequency);
@@ -345,28 +323,21 @@ void serialCommTask(void *pvParameters)
         // 1. Đọc và phản hồi lệnh điều khiển từ PC
         readSerialCommand();
 
-        // 2. Liên tục kiểm tra công tắc giới hạn hành trình (Đọc GPIO kết hợp Flag ngắt)
-        bool fwdLimit = limitFwdActive || (digitalRead(LIMIT_SWITCH_FWD_PIN) == HIGH);
-        bool revLimit = limitRevActive || (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
+        // 2. Liên tục kiểm tra công tắc giới hạn hành trình trực tiếp từ chân vật lý để tránh bị kẹt khóa
+        bool fwdLimit = (digitalRead(LIMIT_SWITCH_FWD_PIN) == HIGH);
+        bool revLimit = (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
         limitFwdActive = fwdLimit;
         limitRevActive = revLimit;
 
-        // Kiểm tra trạng thái chạy thực tế của động cơ để ngắt bảo vệ
-        bool motorEnabled = (digitalRead(MOTOR_EN_PIN) == HIGH);
-        bool motorDirForward = (digitalRead(MOTOR_DIR_PIN) == LOW); // LOW là Tiến, HIGH là Lùi
 
-        if (motorEnabled)
+        // Kiểm tra trạng thái chạy thực tế của động cơ để ngắt bảo vệ
+        if (g_u > 0.0f && fwdLimit)
         {
-            if ((motorDirForward && fwdLimit) || (!motorDirForward && revLimit))
-            {
-                // Chỉ ngắt nếu đang cố chạy vào hướng giới hạn hành trình đã chạm
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
-                ledcWrite(MOTOR_CONTROL_PIN, 255); // PWM = 255 là dừng trong mạch ngược
-#else
-                ledcWrite(0, 255);
-#endif
-                digitalWrite(MOTOR_EN_PIN, LOW); // Tắt chân Enable
-            }
+            driveActuator(0.0f);
+        }
+        else if (g_u < 0.0f && revLimit)
+        {
+            driveActuator(0.0f);
         }
 
         // 3. Lấy bản sao dữ liệu cảm biến mới nhất
@@ -383,20 +354,8 @@ void serialCommTask(void *pvParameters)
         // 4. Truyền dữ liệu cảm biến lên PC qua Serial
         if (hasData)
         {
-            if (g_sysid_running)
-            {
-                float alpha_deg = 0.0f;
-                if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE) {
-                    alpha_deg = g_liftingangle;
-                    xSemaphoreGive(g_mutex);
-                }
-                sendSysIDTelemetryIfNeeded(alpha_deg);
-            }
-            else
-            {
-                // Trạng thái bình thường: gửi gói SensorPacket 20 bytes
-                Serial.write((uint8_t *)&txPacket, sizeof(SensorPacket));
-            }
+            // Trạng thái bình thường: gửi gói SensorPacket 20 bytes
+            Serial.write((uint8_t *)&txPacket, sizeof(SensorPacket));
         }
 
         // 5. Truyền dữ liệu telemetry của bộ điều khiển
@@ -548,9 +507,9 @@ void readSerial2Command()
                         g_u_direct = cmd->values[18] * 255.0f; // Scale normal [-1, 1] to [-255, 255]
 
                         // Reinitialize filters and model
-                        filterLifting.reinit(g_fc_lifting, 500.0f);
-                        filterTailboard.reinit(g_fc_tailboard, 500.0f);
-                        filterAlpha_actual_dot.reinit(g_fc_de, 500.0f);
+                        filterLifting.reinit(g_fc_lifting, 100.0f);
+                        filterTailboard.reinit(g_fc_tailboard, 100.0f);
+                        filterAlpha_actual_dot.reinit(g_fc_de, 100.0f);
                         refFilter.reinit(g_omega_ref, 1.0f);
 
                         g_model_dirty = true;
@@ -685,12 +644,7 @@ void setupOTA()
         Serial.println("Start updating " + type);
         
         // Tắt động cơ để đảm bảo an toàn tuyệt đối khi đang nạp firmware
-        digitalWrite(MOTOR_EN_PIN, LOW);
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
-        ledcWrite(MOTOR_CONTROL_PIN, 255); // Mạch ngược, 255 là dừng hẳn
-#else
-        ledcWrite(0, 255);
-#endif
+        driveActuator(0.0f);
     });
 
     ArduinoOTA.onEnd([]() {
@@ -736,26 +690,13 @@ void setup()
     pinMode(LIMIT_SWITCH_REV_PIN, INPUT);
     pinMode(MOTOR_SPEED_INT_PIN, INPUT_PULLUP);
 
-    // Khởi tạo chân GPIO điều khiển chiều quay động cơ và Enable
-    pinMode(MOTOR_DIR_PIN, OUTPUT);
-    digitalWrite(MOTOR_DIR_PIN, LOW);
-    pinMode(MOTOR_EN_PIN, OUTPUT);
-    digitalWrite(MOTOR_EN_PIN, LOW); // Mặc định tắt động cơ khi khởi động
+    // Khởi tạo động cơ DC 2 chân PWM
+    initMotor();
     
     // Đăng ký ngắt ngoài cho công tắc hành trình và chân đọc tốc độ động cơ
     attachInterrupt(digitalPinToInterrupt(LIMIT_SWITCH_FWD_PIN), isrLimitFwd, CHANGE);
     attachInterrupt(digitalPinToInterrupt(LIMIT_SWITCH_REV_PIN), isrLimitRev, CHANGE);
     attachInterrupt(digitalPinToInterrupt(MOTOR_SPEED_INT_PIN), isrMotorSpeed, RISING);
-
-    // Khởi tạo chân điều khiển động cơ (PWM)
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
-    ledcAttach(MOTOR_CONTROL_PIN, 5000, 8); // 5kHz, 8-bit
-    ledcWrite(MOTOR_CONTROL_PIN, 255);      // Mặc định xuất 255 để dừng (mạch ngược)
-#else
-    ledcSetup(0, 5000, 8); // Kênh 0, 5kHz, 8-bit
-    ledcAttachPin(MOTOR_CONTROL_PIN, 0);
-    ledcWrite(0, 255);                     // Mặc định xuất 255 để dừng (mạch ngược)
-#endif
 
     // Khởi tạo chip ADS1220
     Serial.println("Đang khởi tạo ADS1220...");
@@ -776,9 +717,9 @@ void setup()
     g_mutex = xSemaphoreCreateMutex();
 
     // Khởi tạo các bộ lọc và mô hình quán tính
-    filterLifting.init(g_fc_lifting, 500.0f);
-    filterTailboard.init(g_fc_tailboard, 500.0f);
-    filterAlpha_actual_dot.init(g_fc_de, 500.0f);
+    filterLifting.init(g_fc_lifting, 100.0f);
+    filterTailboard.init(g_fc_tailboard, 100.0f);
+    filterAlpha_actual_dot.init(g_fc_de, 100.0f);
     refFilter.init(g_omega_ref, 1.0f); // Khởi tạo bộ tạo quỹ đạo mẫu
 
     medianLifting.init(11.0f);

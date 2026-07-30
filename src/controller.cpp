@@ -1,17 +1,22 @@
 #include "controller.h"
 #include "config.h"
+#include <ESP32Servo.h>
+
+// Đối tượng điều khiển động cơ DC bằng 2 kênh PWM độc lập
+ESP32PWM pwmIN1;
+ESP32PWM pwmIN2;
 
 // Định nghĩa các biến toàn cục chia sẻ
 volatile float g_lifting_filtered = 0.0f;
 volatile float g_tail_filtered = 0.0f;
 volatile float g_depth_target = 20.0f;
-volatile float g_Kp = 1.9f;
-volatile float g_Ki = 1.5f;
-volatile float g_Kd = 1.33f;
-volatile float g_K1 = 3.7f;
-volatile float g_K2 = 0.5f;
-volatile float g_K = 35.0f;
-volatile float g_tau1 = 1.224f;
+volatile float g_Kp = 2.336f;
+volatile float g_Ki = 0.01f;
+volatile float g_Kd = 1.0f;
+volatile float g_K1 = 2.318f;
+volatile float g_K2 = 0.05f;
+volatile float g_K = 8.229f;
+volatile float g_tau1 = 0.486f;
 volatile float g_L = 0.033f;
 volatile int g_mode = 1;
 volatile bool g_run_state = false;
@@ -35,7 +40,7 @@ volatile float g_dot_alpha_ref = 0.0f;
 volatile float g_ddot_alpha_ref = 0.0f;
 volatile float g_tailboardangle = 0.0f;
 
-volatile float g_fc_lifting = 10.0f, g_fc_tailboard = 10.0f, g_omega_ref = 8.0f, g_fc_de = 10.0f;
+volatile float g_fc_lifting = 8.3f, g_fc_tailboard = 10.0f, g_omega_ref = 3.0f, g_fc_de = 2.3f;
 
 volatile float g_liftingangle = 0.0f;
 volatile float g_e = 0.0f;
@@ -57,26 +62,25 @@ MedianFilter medianLifting;
 MedianFilter medianTailboard;
 
 ReferenceFilter refFilter;
-FirstOrderModel g_model_nd;
-FirstOrderModel g_model_wd;
+FirstOrderIntegratedModelWithDelay g_model_nd;
+FirstOrderIntegratedModelWithDelay g_model_wd;
 SemaphoreHandle_t g_mutex = NULL;
 
 const float DT = 0.01f;
-const float PWM_MAX_ABS = 255.0f;
 
-// const float C_B2 = -0.03521f, C_B1 = 5.36830f, C_B0 = -48.1255f;
-// const float C_D2 = -0.03691f, C_D1 = 9.84580f, C_D0 = -75.4150f;
-// const float GAIN_DD_DB = 1.7314f;
-// const float GAIN_DA_DD = 0.1172f;
+const float C_B2 = -0.03521f, C_B1 = 5.36830f, C_B0 = -48.1255f;
+const float C_D2 = -0.03691f, C_D1 = 9.84580f, C_D0 = -75.4150f;
+const float GAIN_DD_DB = 1.7314f;
+const float GAIN_DA_DD = 0.1172f;
 
-double calculate_estimate_depth(double liftingange, double tailboardangle)
-{
-    float estimate_depth = 0.0;
-    if (tailboardangle < 0.5)
-        return 0.0;
-    estimate_depth = liftingange * 1.1 + tailboardangle * 2.0;
-    return estimate_depth;
-}
+// double calculate_estimate_depth(double liftingange, double tailboardangle)
+// {
+//     float estimate_depth = 0.0;
+//     if (tailboardangle < 0.5)
+//         return 0.0;
+//     estimate_depth = liftingange * 1.1 + tailboardangle * 2.0;
+//     return estimate_depth;
+// }
 
 // float get_alpha_ref(float alpha, float beta_actual, float depth_target)
 // {
@@ -85,7 +89,7 @@ double calculate_estimate_depth(double liftingange, double tailboardangle)
 //     float depth_nom = C_D2 * alpha * alpha + C_D1 * alpha + C_D0;
 
 //     float dDepth_dAlpha = 2.0f * C_D2 * alpha + C_D1;
-//     float dBeta_dAlpha  = 2.0f * C_B2 * alpha + C_B1;
+//     float dBeta_dAlpha = 2.0f * C_B2 * alpha + C_B1;
 
 //     float GAIN_DD_DB_local = dDepth_dAlpha / dBeta_dAlpha;
 //     float GAIN_DA_DD_local = 1.0f / dDepth_dAlpha;
@@ -95,113 +99,100 @@ double calculate_estimate_depth(double liftingange, double tailboardangle)
 //     float alpha_ref = alpha + GAIN_DA_DD_local * depth_err;
 
 //     return fmaxf(11.0f, fminf(30.0f, alpha_ref));
-// }
+//}
 
-// ==== Hệ số hồi quy bậc 2 từ dữ liệu estimatedepth.xlsx (n=547, quét tĩnh) ====
-// beta_pred(alpha):  R^2 = 0.9998
-const float C_B2 = -0.0167023f, C_B1 = 4.6340706f, C_B0 = -49.3179330f;
-
-// depth_nom(alpha):  R^2 = 0.99997
-const float C_D2 = 0.0092290f, C_D1 = 6.5990612f, C_D0 = -37.9619108f;
-
-// Gain tham chiếu tại alpha trung bình của tập dữ liệu (~21.95 deg)
-// Lưu ý: get_alpha_ref() tự tính lại gain cục bộ theo từng chu kỳ (gain scheduling),
-// nên 2 hằng số này chỉ mang tính khởi tạo/tham chiếu.
-const float GAIN_DD_DB = 1.7954647f;
-const float GAIN_DA_DD = 0.1427731f;
-
-// ==== Hồi quy song biến depth = f(alpha, beta), R^2 = 0.99998 ====
-// depth = a*alpha^2 + b*beta^2 + c*alpha*beta + d*alpha + e*beta + f
-const float DE_A = -3.8634608f;
-const float DE_B = -0.2418334f;
-const float DE_C = 1.9366518f;
-const float DE_D = 91.7192972f;
-const float DE_E = -21.3004734f;
-const float DE_F = -505.4311880f;
-
-// double calculate_estimate_depth(double liftingangle, double tailboardangle)
-// {
-//     if (tailboardangle < 0.5)
-//         return 0.0;
-
-//     double a = liftingangle;
-//     double b = tailboardangle;
-
-//     double estimate_depth = DE_A * a * a + DE_B * b * b + DE_C * a * b + DE_D * a + DE_E * b + DE_F;
-
-//     if (estimate_depth > 150)
-//         estimate_depth = 150;
-//     if (estimate_depth < 0)
-//         estimate_depth = 0;
-
-//     return estimate_depth;
-// }
-
-float get_alpha_ref(float alpha, float beta_actual, float depth_target)
+double calculate_estimate_depth(float liftingangle, float tailboardangle, float heightsoil)
 {
-    float beta_pred = C_B2 * alpha * alpha + C_B1 * alpha + C_B0;
-    float delta_beta = beta_actual - beta_pred;
-    float depth_nom = C_D2 * alpha * alpha + C_D1 * alpha + C_D0;
 
-    float dDepth_dAlpha = 2.0f * C_D2 * alpha + C_D1;
-    float dBeta_dAlpha = 2.0f * C_B2 * alpha + C_B1;
-
-    float GAIN_DD_DB_local = dDepth_dAlpha / dBeta_dAlpha;
-    float GAIN_DA_DD_local = 1.0f / dDepth_dAlpha;
-
-    float depth_est = depth_nom + GAIN_DD_DB_local * delta_beta;
-    float depth_err = depth_target - depth_est;
-    float alpha_ref = alpha + GAIN_DA_DD_local * depth_err;
-
-    return fmaxf(11.0f, fminf(30.0f, alpha_ref));
+    float depth = 58.44071638f;
+    depth += (-1.76466799f) * liftingangle;
+    depth += (1.77581588f) * tailboardangle;
+    depth += (-0.51154047f) * heightsoil;
+    depth += (0.11554560f) * liftingangle * liftingangle;
+    depth += (-0.03247173f) * liftingangle * tailboardangle;
+    depth += (0.00988274f) * liftingangle * heightsoil;
+    depth += (0.00282240f) * tailboardangle * tailboardangle;
+    depth += (-0.00216058f) * tailboardangle * heightsoil;
+    depth += (-0.00001325f) * heightsoil * heightsoil;
+    return depth;
 }
 
-void driveActuator(float u)
+float get_alpha_ref(float alpha, float beta_actual, float heightsoil, float depth_target)
 {
-    if (u == 0.0f)
+    // Các hệ số từ hàm calculate_estimate_depth ban đầu của bạn
+    const float C1 = -1.76466799f;
+    const float C4 = 0.11554560f;  // Coeff: alpha*alpha
+    const float C5 = -0.03247173f; // Coeff: alpha*beta
+    const float C6 = 0.00988274f;  // Coeff: alpha*heightsoil
+
+    // 1. Tính độ sâu hiện tại từ mô hình đầy đủ (đã bao gồm ảnh hưởng của địa hình qua beta_actual)
+    float depth_est = (float)calculate_estimate_depth(alpha, beta_actual, heightsoil);
+
+    // 2. Tính đạo hàm riêng chính xác theo alpha (Dựa trên mô hình đa biến)
+    // dDepth/dAlpha = C1 + 2*C4*alpha + C5*beta + C6*heightsoil
+    float dDepth_dAlpha = C1 + 2.0f * C4 * alpha + C5 * beta_actual + C6 * heightsoil;
+    // printf("dDepth_dAlpha %.2f \n", dDepth_dAlpha);
+    // 3. Kiểm soát chia cho 0
+    if (fabsf(dDepth_dAlpha) < 1e-4f)
     {
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
-        ledcWrite(MOTOR_CONTROL_PIN, 255);
-#else
-        ledcWrite(0, 255);
-#endif
-        digitalWrite(MOTOR_EN_PIN, LOW);
-        return;
+        return alpha; // Nếu độ dốc quá nhỏ, giữ nguyên alpha để tránh nhảy vọt
     }
 
-    uint8_t speed = (uint8_t)constrain(fabsf(u), 0.0f, 255.0f);
-    uint8_t dir = (u > 0.0f) ? 1 : 0;
+    // 4. Tính toán sai số và cập nhật
+    float depth_err = depth_target - depth_est;
+    // dDepth_dAlpha =1.2;
+    // Thêm hệ số giảm chấn (Damping) K = 0.5 để hệ thống không bị "giật"
+    const float K = 0.5f;
+    float alpha_ref = alpha + K * (depth_err / dDepth_dAlpha);
+
+    // 5. Giới hạn vật lý
+    return fmaxf(0.0f, fminf(35.0f, alpha_ref));
+}
+
+void initMotor()
+{
+    ESP32PWM::allocateTimer(0);
+    ESP32PWM::allocateTimer(1);
+    ESP32PWM::allocateTimer(2);
+    ESP32PWM::allocateTimer(3);
+    pwmIN1.attachPin(PIN_MOTOR_IN1, PWM_FREQ_HZ, PWM_BITS);
+    pwmIN2.attachPin(PIN_MOTOR_IN2, PWM_FREQ_HZ, PWM_BITS);
+}
+
+void driveActuator(float pwm_val)
+{
+    pwm_val = constrain(pwm_val, -PWM_MAX_ABS, PWM_MAX_ABS);
 
     bool fwdLimit = limitFwdActive || (digitalRead(LIMIT_SWITCH_FWD_PIN) == HIGH);
     bool revLimit = limitRevActive || (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
 
-    if ((dir == 1 && fwdLimit) || (dir == 0 && revLimit))
+    // Bảo vệ hành trình: dừng chiều di chuyển nếu chạm công tắc tương ứng
+    if (pwm_val > 0.0f && fwdLimit)
     {
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
-        ledcWrite(MOTOR_CONTROL_PIN, 255);
-#else
-        ledcWrite(0, 255);
-#endif
-        digitalWrite(MOTOR_EN_PIN, LOW);
-        return;
+        pwm_val = 0.0f;
+    }
+    else if (pwm_val < 0.0f && revLimit)
+    {
+        pwm_val = 0.0f;
     }
 
-    digitalWrite(MOTOR_DIR_PIN, dir ? LOW : HIGH);
-    digitalWrite(MOTOR_EN_PIN, HIGH);
-
-    uint8_t pin_pwm = 255;
-    if (speed > 0)
+    if (pwm_val > 0.0f)
     {
-        uint16_t range = MOTOR_MAX_PWM_ACTIVE - MOTOR_MIN_PWM_ACTIVE;
-        uint16_t active_duty = MOTOR_MIN_PWM_ACTIVE + ((uint32_t)(speed - 1) * range) / 254;
-        pin_pwm = 255 - active_duty;
+        pwmIN1.writeScaled(pwm_val);
+        pwmIN2.writeScaled(0.0f);
+    }
+    else if (pwm_val < 0.0f)
+    {
+        pwmIN1.writeScaled(0.0f);
+        pwmIN2.writeScaled(fabsf(pwm_val));
+    }
+    else
+    {
+        pwmIN1.writeScaled(0.0f);
+        pwmIN2.writeScaled(0.0f);
     }
 
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
-    ledcWrite(MOTOR_CONTROL_PIN, pin_pwm);
-#else
-    ledcWrite(0, pin_pwm);
-#endif
+    g_u = pwm_val * 255.0f; // Quy đổi ra dải [-255, 255] để hiển thị lên đồ thị telemetry
 }
 
 void runController()
@@ -239,7 +230,7 @@ void runController()
     float sp_raw = 20.0f;
     if (mode == 0)
     {
-        sp_raw = (float)get_alpha_ref(liftingangle, tailangle, depth_target);
+        sp_raw = (float)get_alpha_ref(liftingangle, tailangle, 0.0, depth_target);
     }
     else if (mode == 1)
     {
@@ -282,7 +273,7 @@ void runController()
     prev_mode = mode;
     prev_run_state = run_state;
 
-    float estimatedepth = (float)calculate_estimate_depth(liftingangle, tailangle);
+    float estimatedepth = (float)calculate_estimate_depth(liftingangle, tailangle, 0.0);
 
     if (run_state)
     {
@@ -315,14 +306,7 @@ void runController()
         float y_pred = liftingangle + (y_m - y_m_d);
 
         float delta_y = y_pred - y_pred_prev;
-        if (fabsf(delta_y) < 0.02f)
-        {
-            delta_y = 0.0f;
-        }
-        else
-        {
-            y_pred_prev = y_pred;
-        }
+        y_pred_prev = y_pred;
 
         float alpha_actual_dot_raw = delta_y / DT;
         float alpha_actual_dot = filterAlpha_actual_dot.update(alpha_actual_dot_raw);
@@ -330,7 +314,7 @@ void runController()
         float e = y_pred - alpha_ref, de = alpha_actual_dot - dot_alpha_ref;
         float de_raw = alpha_actual_dot_raw - dot_alpha_ref;
         e = constrain(e, -40.0f, 40.0f);
-        g_e_int = constrain(g_e_int + e * DT, -2.0f, 2.0f);
+        g_e_int = constrain(g_e_int + e * DT, -1.0f, 1.0f);
 
         float s = Kp * e + Ki * g_e_int + Kd * de;
 
@@ -346,7 +330,8 @@ void runController()
         u_eq = constrain(u_eq, -1.0f, 1.0f);
 
         float sign_s = (s > 0.0f) ? 1.0f : ((s < 0.0f) ? -1.0f : 0.0f);
-        u_sw_int = constrain(u_sw_int - K2 * sign_s * DT, -2.0f, 2.0f);
+
+        u_sw_int = constrain(u_sw_int - K2 * sign_s * DT, -3.0f, 3.0f);
 
         float u_sw = 0.0f;
         float b_Kd = b * safe_Kd;
@@ -372,16 +357,10 @@ void runController()
             u_normalized = u_out_normalized;
         }
 
-        const float PWM_DEADBAND = 0.1f;
-        float u_out_hardware = 0.0f;
-        if (fabsf(u_out_scaled) > 0.05f)
-        {
-            if (u_out_scaled > 0.0f)
-                u_out_hardware = u_out_scaled + PWM_DEADBAND;
-            else
-                u_out_hardware = u_out_scaled - PWM_DEADBAND;
-        }
+        // Sử dụng tín hiệu điều khiển tuyến tính trực tiếp để tránh hiện tượng Limit Cycle (dao động quanh điểm đặt)
+        float u_out_hardware = u_normalized;
         u_out_hardware = constrain(u_out_hardware, -PWM_MAX_ABS, PWM_MAX_ABS);
+
 
         driveActuator(u_out_hardware);
         u_prev = u_normalized;
@@ -432,7 +411,10 @@ void runController()
             g_de = 0.0f;
             g_de_raw = 0.0f;
             g_s = 0.0f;
-            g_u = 0.0f;
+            if (just_stopped)
+            {
+                g_u = 0.0f;
+            }
             g_u_eq = 0.0f;
             g_u_sw = 0.0f;
             g_u_sw_i = 0.0f;

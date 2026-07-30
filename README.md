@@ -48,7 +48,7 @@ Mã nguồn C++ trên ESP32 đã được phân tách từ một file lớn duy 
 - **`src/config.h`**: Định nghĩa phần cứng, cấu hình chân GPIO, dải PWM, đảo chiều cảm biến và khai báo đối tượng ADS1220 dùng chung.
 - **`src/serial_packets.h`**: Chứa cấu trúc các gói tin giao tiếp nhị phân (`SensorPacket`, `ControllerTelemetryPacket`, `ControllerParamsPacket`, `ControllerConfigPacket`) cùng các hàm tính toán checksum gói.
 - **`src/filters.h`**: Chứa định nghĩa các bộ lọc số xử lý tín hiệu: bộ lọc thông thấp bậc 2 (`LPF2ndOrder`), bộ lọc trung vị khử nhiễu gai (`MedianFilter`), và bộ lọc tạo quỹ đạo trơn tham chiếu (`ReferenceFilter`).
-- **`src/model.h` & `src/model.cpp`**: Mô hình toán quán tính trễ bậc 1 (`FirstOrderModel`) dùng trong thuật toán Smith Predictor của bộ điều khiển.
+- **`src/model.h` & `src/model.cpp`**: Mô hình toán quán tính trễ bậc 1 (`FirstOrderIntegratedModelWithDelay`) dùng trong thuật toán Smith Predictor của bộ điều khiển.
 - **`src/controller.h` & `src/controller.cpp`**: Khai báo và định nghĩa thuật toán điều khiển PID-SMC chính (`runController()`), hàm truyền động phần cứng (`driveActuator()`), hàm ước lượng hình học cày xới và phân bổ các biến điều khiển.
 - **`src/main.cpp`**: Điểm khởi tạo hệ thống, đăng ký các chân ngắt ngoài (limit switches ISRs), tạo Mutex và khởi tạo 2 tác vụ FreeRTOS song song đa nhân (`SensorReadTask` và `SerialCommTask`).
 

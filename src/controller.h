@@ -59,12 +59,11 @@ extern LPF2ndOrder filterAlpha_actual_dot;
 extern MedianFilter medianLifting;
 extern MedianFilter medianTailboard;
 extern ReferenceFilter refFilter;
-extern FirstOrderModel g_model_nd;
-extern FirstOrderModel g_model_wd;
+extern FirstOrderIntegratedModelWithDelay g_model_nd;
+extern FirstOrderIntegratedModelWithDelay g_model_wd;
 extern SemaphoreHandle_t g_mutex;
 
 extern const float DT;
-extern const float PWM_MAX_ABS;
 
 // Trạng thái giới hạn hành trình từ main.cpp
 extern volatile bool limitFwdActive;
@@ -73,6 +72,7 @@ extern volatile bool limitRevActive;
 // Hàm ước lượng và điều khiển
 double calculate_estimate_depth(double liftingange, double tailboardangle);
 float get_alpha_ref(float alpha, float beta_actual, float depth_target);
+void initMotor();
 void driveActuator(float u);
 void runController();
 

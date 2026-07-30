@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô phỏng Động học Máy Xới Đất Di Chuyển</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #f3f4f6;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        canvas {
+            background-color: #ffffff;
+            display: block;
+        }
+        input[type=range] {
+            width: 100%;
+            accent-color: #3b82f6;
+        }
+        input[type=range]:disabled {
+            accent-color: #9ca3af;
+            cursor: not-allowed;
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        input[type=number] { -moz-appearance: textfield; }
+    </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden bg-white">
+
+    <!-- Container toàn màn hình (Loại bỏ max-w, padding, border-radius) -->
+    <div class="w-full h-full overflow-hidden flex flex-col md:flex-row">
+        
+        <!-- Khu vực Canvas chiếm hết phần còn lại -->
+        <div id="canvasWrapper" class="flex-1 bg-gray-50 border-b md:border-b-0 md:border-r border-gray-200 overflow-hidden relative">
+            <canvas id="simCanvas" class="w-full h-full"></canvas>
+        </div>
+
+        <!-- Khu vực Điều khiển bên phải (Cố định chiều rộng 384px) -->
+        <div class="w-full md:w-96 flex flex-col bg-white shadow-xl z-10 shrink-0">
+            <div class="p-5 border-b border-gray-100 bg-white z-10">
+                <h1 class="text-xl font-bold text-gray-800 mb-1">Động học Máy Xới Đất</h1>
+                <p class="text-xs text-gray-500">Mô phỏng tịnh tiến, tự động nghiêng theo địa hình</p>
+            </div>
+
+            <!-- Vùng cuộn chứa các inputs -->
+            <div class="flex-1 p-5 overflow-y-auto custom-scrollbar flex flex-col gap-6 bg-gray-50/50">
+                
+                <!-- Nhóm 1: Điều khiển chung -->
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-4">
+                    <h3 class="text-sm font-bold text-gray-700 border-b pb-2">Điều khiển tương tác</h3>
+                    <div class="space-y-1">
+                        <div class="flex justify-between">
+                            <label class="text-xs font-medium text-gray-700">Tốc độ di chuyển</label>
+                            <span id="speedVal" class="text-xs font-bold text-green-600">3 px/khung hình</span>
+                        </div>
+                        <input type="range" id="speedSlider" min="0" max="8" value="3" step="0.5">
+                    </div>
+                    
+                    <div class="space-y-1 pt-2">
+                        <div class="flex justify-between">
+                            <label class="text-xs font-medium text-gray-700" title="Điều khiển tay nâng thủ công">Góc tay nâng thủ công (&alpha;)</label>
+                            <span id="alphaVal" class="text-xs font-bold text-blue-600">140°</span>
+                        </div>
+                        <input type="range" id="alphaSlider" min="140" max="250" value="140" step="0.5">
+                        <div class="flex justify-between pt-1">
+                            <label class="text-xs font-medium text-gray-500">Độ sâu xới thực tế:</label>
+                            <span id="actualDepthVal" class="text-xs font-bold text-gray-400">0px</span>
+                        </div>
+                    </div>
+
+                    <!-- LỰA CHỌN TỰ ĐỘNG GIỮ ĐỘ SÂU MỚI -->
+                    <div class="space-y-3 pt-3 border-t border-gray-200">
+                        <label class="flex items-center space-x-2 cursor-pointer group">
+                            <input type="checkbox" id="autoDepthToggle" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                            <span class="text-sm font-bold text-gray-800 group-hover:text-blue-600 transition-colors">Tự động giữ độ sâu</span>
+                        </label>
+                        
+                        <div id="targetDepthContainer" class="space-y-1 opacity-50 pointer-events-none transition-opacity duration-200">
+                            <div class="flex justify-between">
+                                <label class="text-xs font-medium text-gray-700">Độ sâu mục tiêu</label>
+                                <span id="targetDepthVal" class="text-xs font-bold text-purple-600">30px</span>
+                            </div>
+                            <input type="range" id="targetDepthSlider" min="-10" max="80" value="30" step="1">
+                        </div>
+                    </div>
+
+                    <div class="space-y-1 pt-3 border-t border-gray-200">
+                        <div class="flex justify-between">
+                            <label class="text-xs font-medium text-gray-700" title="Độ lún của đất tơi xốp so với đất gốc">Độ lệch đất sau xới (Δh)</label>
+                            <span id="deltaHVal" class="text-xs font-bold text-orange-600">-15px</span>
+                        </div>
+                        <input type="range" id="deltaHSlider" min="-20" max="20" value="-10" step="1">
+                    </div>
+                </div>
+
+                <!-- Nhóm 2 & 3: Tọa độ chốt và Chiều dài thanh -->
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-3">
+                    <h3 class="text-sm font-bold text-gray-700 border-b pb-2">Hình học thân máy</h3>
+                    <div class="grid grid-cols-2 gap-3 text-sm">
+                        <div class="flex flex-col">
+                            <label class="text-xs text-gray-500 mb-1">Tọa độ O₁ (X, Y)</label>
+                            <div class="flex gap-1">
+                                <input type="number" id="inp_O1_x" value="-20" class="border rounded p-1 w-full text-center">
+                                <input type="number" id="inp_O1_y" value="-100" class="border rounded p-1 w-full text-center">
+                            </div>
+                        </div>
+                        <div class="flex flex-col">
+                            <label class="text-xs text-gray-500 mb-1">Tọa độ O₂ (X, Y)</label>
+                            <div class="flex gap-1">
+                                <input type="number" id="inp_O2_x" value="-50" class="border rounded p-1 w-full text-center">
+                                <input type="number" id="inp_O2_y" value="-60" class="border rounded p-1 w-full text-center">
+                            </div>
+                        </div>
+                        <div class="flex flex-col"><label class="text-xs text-gray-500 mb-1">Tay nâng (O₁-A)</label><input type="number" id="inp_L_O1A" value="57" class="border rounded p-1 w-full"></div>
+                        <div class="flex flex-col"><label class="text-xs text-gray-500 mb-1">Thanh kéo (A-B)</label><input type="number" id="inp_L_AB" value="100" class="border rounded p-1 w-full"></div>
+                        <div class="flex flex-col"><label class="text-xs text-gray-500 mb-1">Khớp dưới (O₀-B)</label><input type="number" id="inp_L_O0B" value="125" class="border rounded p-1 w-full"></div>
+                        <div class="flex flex-col"><label class="text-xs text-gray-500 mb-1">Giằng dưới (O₀-C)</label><input type="number" id="inp_L_O0C" value="185" class="border rounded p-1 w-full"></div>
+                        <div class="flex flex-col col-span-2"><label class="text-xs text-gray-500 mb-1">Giằng trên / Top link (O₂-E)</label><input type="number" id="inp_L_O2E" value="107" class="border rounded p-1 w-full"></div>
+                    </div>
+                </div>
+
+                <!-- Nhóm 4: Hình học Giàn xới -->
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-3">
+                    <h3 class="text-sm font-bold text-gray-700 border-b pb-2">Hình học giàn xới (Gốc C = 0,0)</h3>
+                    <div class="grid grid-cols-3 gap-2 text-xs text-center mb-2">
+                        <div class="flex flex-col"><span class="font-bold text-gray-600 mb-1">E</span><input type="number" id="inp_E_x" value="20" class="border rounded p-1 mb-1"><input type="number" id="inp_E_y" value="-75" class="border rounded p-1"></div>
+                        <div class="flex flex-col"><span class="font-bold text-gray-600 mb-1">F</span><input type="number" id="inp_F_x" value="-74" class="border rounded p-1 mb-1"><input type="number" id="inp_F_y" value="34" class="border rounded p-1"></div>
+                        <div class="flex flex-col"><span class="font-bold text-gray-600 mb-1">D</span><input type="number" id="inp_D_x" value="-152" class="border rounded p-1 mb-1"><input type="number" id="inp_D_y" value="-30" class="border rounded p-1"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 text-sm">
+                        <div class="flex flex-col"><label class="text-xs text-gray-500 mb-1">Chắn bùn (D-T)</label><input type="number" id="inp_L_DT" value="125" class="border rounded p-1.5 w-full"></div>
+                        <div class="flex flex-col"><label class="text-xs text-gray-500 mb-1">Bán kính xới (F-G)</label><input type="number" id="inp_R_rotor" value="65" class="border rounded p-1.5 w-full"></div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Chú thích -->
+            <div class="p-4 border-t border-gray-200 bg-white">
+                <ul class="text-[11px] text-gray-500 space-y-1.5 font-medium grid grid-cols-2">
+                    <li class="flex items-center"><span class="inline-block w-3 h-1 bg-[#00bfff] mr-1.5"></span> Hệ nâng</li>
+                    <li class="flex items-center"><span class="inline-block w-3 h-1 bg-[#ff0000] mr-1.5"></span> Liên kết cày</li>
+                    <li class="flex items-center"><span class="inline-block w-3 h-1 bg-[#008080] mr-1.5"></span> Khung máy</li>
+                    <li class="flex items-center"><span class="inline-block w-3 h-1 bg-[#32cd32] mr-1.5"></span> Chắn bùn</li>
+                    <li class="flex items-center"><span class="inline-block w-3 h-3 bg-[#6e4b31] mr-1.5 rounded-sm"></span> Đất chưa xới</li>
+                    <li class="flex items-center"><span class="inline-block w-3 h-3 bg-[#a67b5b] mr-1.5 border border-[#7b5336] border-dotted rounded-sm"></span> Đất tơi xốp</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasWrapper = document.getElementById('canvasWrapper');
+
+        // Hàm thay đổi kích thước Canvas theo Container
+        function resizeCanvas() {
+            canvas.width = canvasWrapper.clientWidth;
+            canvas.height = canvasWrapper.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Pattern Đất Xới
+        const patternCanvas = document.createElement('canvas');
+        patternCanvas.width = 8; patternCanvas.height = 8;
+        const pCtx = patternCanvas.getContext('2d');
+        pCtx.fillStyle = '#a67b5b'; pCtx.fillRect(0, 0, 8, 8);
+        pCtx.fillStyle = '#7b5336'; pCtx.fillRect(2, 2, 2, 2); pCtx.fillRect(6, 6, 2, 2);
+        const soilPattern = ctx.createPattern(patternCanvas, 'repeat');
+
+        // UI Elements
+        const alphaSlider = document.getElementById('alphaSlider');
+        const speedSlider = document.getElementById('speedSlider');
+        const deltaHSlider = document.getElementById('deltaHSlider');
+        const autoDepthToggle = document.getElementById('autoDepthToggle');
+        const targetDepthSlider = document.getElementById('targetDepthSlider');
+        const targetDepthContainer = document.getElementById('targetDepthContainer');
+        
+        const alphaVal = document.getElementById('alphaVal');
+        const speedVal = document.getElementById('speedVal');
+        const deltaHVal = document.getElementById('deltaHVal');
+        const targetDepthVal = document.getElementById('targetDepthVal');
+        const actualDepthVal = document.getElementById('actualDepthVal');
+
+        const inO1x = document.getElementById('inp_O1_x'); const inO1y = document.getElementById('inp_O1_y');
+        const inO2x = document.getElementById('inp_O2_x'); const inO2y = document.getElementById('inp_O2_y');
+        const inLO1A = document.getElementById('inp_L_O1A'); const inLAB = document.getElementById('inp_L_AB');
+        const inLO0B = document.getElementById('inp_L_O0B'); const inLO0C = document.getElementById('inp_L_O0C');
+        const inLO2E = document.getElementById('inp_L_O2E');
+        const inEx = document.getElementById('inp_E_x'); const inEy = document.getElementById('inp_E_y');
+        const inFx = document.getElementById('inp_F_x'); const inFy = document.getElementById('inp_F_y');
+        const inDx = document.getElementById('inp_D_x'); const inDy = document.getElementById('inp_D_y');
+        const inLDT = document.getElementById('inp_L_DT'); const inRrotor = document.getElementById('inp_R_rotor');
+
+        // Handle auto-depth toggle logic
+        autoDepthToggle.addEventListener('change', (e) => {
+            const isAuto = e.target.checked;
+            targetDepthContainer.style.opacity = isAuto ? '1' : '0.5';
+            targetDepthContainer.style.pointerEvents = isAuto ? 'auto' : 'none';
+            alphaSlider.disabled = isAuto; // Disable manual override when auto is ON
+        });
+
+        const toRad = (deg) => deg * Math.PI / 180;
+
+        // Biến trạng thái toàn cục cho chuyển động
+        let tractorWorldX = 0; // Tọa độ X của máy cày trong không gian Thế giới
+        const trenchMap = new Map(); // Bộ nhớ lưu vết rãnh xới: Map<x_world, y_depth>
+
+        // --- CÁC HÀM XỬ LÝ ĐỊA HÌNH ---
+        function getTerrainY(wX) {
+            // Giảm biên độ (các số 8, 4, 2) và kéo dãn chu kỳ để đất bớt gồ ghề hơn
+            return 200 + 8 * Math.sin(wX / 150) + 4 * Math.sin(wX / 300) + 2 * Math.sin(wX / 80);
+        }
+
+        function getTrenchY(wX) {
+            let t = trenchMap.get(Math.floor(wX));
+            return t !== undefined ? t : getTerrainY(wX);
+        }
+
+        function getSurfaceY(wX, delta_h) {
+            let origY = getTerrainY(wX);
+            let trenY = getTrenchY(wX);
+            if (trenY > origY) {
+                return Math.min(origY + delta_h, trenY);
+            }
+            return origY;
+        }
+
+        function findTailboardAngle(D_world, L_DT, delta_h) {
+            let theta_grav = Math.PI / 2; // Hướng thẳng xuống
+            let best_th = theta_grav; 
+            
+            for (let a = 0; a <= Math.PI; a += 0.01) {
+                let th = theta_grav + a;
+                let tx = D_world.x + L_DT * Math.cos(th);
+                let ty = D_world.y + L_DT * Math.sin(th);
+                
+                if (ty <= getSurfaceY(tx, delta_h)) {
+                    best_th = th;
+                    break;
+                }
+            }
+            return best_th;
+        }
+
+        // --- HÀM TOÁN HỌC CƠ CẤU ---
+        function safeIntersect(p1, r1, p2, r2, pickHigherY) {
+            let dx = p2.x - p1.x; let dy = p2.y - p1.y;
+            let d = Math.sqrt(dx * dx + dy * dy);
+            
+            if (d > r1 + r2) d = r1 + r2 - 0.001; 
+            else if (d < Math.abs(r1 - r2)) d = Math.abs(r1 - r2) + 0.001;
+            if (d === 0) d = 0.001;
+
+            let a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+            let h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+            
+            let x2 = p1.x + a * dx / d; let y2 = p1.y + a * dy / d;
+            let s1 = { x: x2 + h * dy / d, y: y2 - h * dx / d };
+            let s2 = { x: x2 - h * dy / d, y: y2 + h * dx / d };
+            
+            return pickHigherY ? (s1.y > s2.y ? s1 : s2) : (s1.y < s2.y ? s1 : s2);
+        }
+
+        function rotatePoint(p, theta) {
+            return {
+                x: p.x * Math.cos(theta) - p.y * Math.sin(theta),
+                y: p.x * Math.sin(theta) + p.y * Math.cos(theta)
+            };
+        }
+
+        // --- ĐỒ HỌA MÁY CÀY MỜ ---
+        function drawTractorGhost(O0_world, rot) {
+            ctx.save();
+            ctx.translate(O0_world.x, O0_world.y);
+            ctx.rotate(rot);     
+            
+            ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
+            
+            ctx.beginPath();
+            ctx.moveTo(70, -150); ctx.lineTo(-60, -150);
+            ctx.lineTo(-60, 0); ctx.lineTo(70, 0);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+
+            ctx.beginPath();
+            ctx.roundRect(-40, 0, 220, 50, 25); 
+            ctx.fill(); ctx.stroke();
+            
+            [-15, 30, 70, 110, 155].forEach(x => {
+                ctx.beginPath(); ctx.arc(x, 25, 18, 0, Math.PI*2);
+                ctx.fillStyle = '#f1f5f9'; ctx.fill(); ctx.stroke();
+            });
+            ctx.restore();
+        }
+
+        function drawImplementGhost(C_world, theta, E_loc, F_loc, D_loc) {
+            ctx.save();
+            ctx.translate(C_world.x, C_world.y);
+            ctx.rotate(theta);
+
+            ctx.fillStyle = '#e6cba8'; ctx.strokeStyle = '#c9a071'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(30, 20);
+            ctx.lineTo(E_loc.x + 10, E_loc.y - 10); ctx.lineTo(-40, E_loc.y - 20);
+            ctx.lineTo(D_loc.x - 20, D_loc.y - 20); ctx.lineTo(D_loc.x - 20, D_loc.y + 20);
+            ctx.lineTo(F_loc.x - 30, F_loc.y + 30); ctx.lineTo(-50, 40);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+        }
+
+        // --- VÒNG LẶP CHÍNH ---
+        function draw() {
+            // Lấy tham số UI
+            const speed = parseFloat(speedSlider.value);
+            let alphaDeg = parseFloat(alphaSlider.value);
+            const deltaH = parseFloat(deltaHSlider.value);
+            const isAutoDepth = autoDepthToggle.checked;
+            const targetDepth = parseFloat(targetDepthSlider.value);
+
+            speedVal.innerText = speed + " px/khung hình";
+            deltaHVal.innerText = `${deltaH}px`;
+            targetDepthVal.innerText = `${targetDepth}px`;
+
+            // Tịnh tiến máy cày
+            tractorWorldX += speed;
+
+            // Kích thước các thanh & tọa độ cục bộ
+            const O0_m = { x: 0, y: 0 };
+            const O1_m = { x: parseFloat(inO1x.value) || 0, y: parseFloat(inO1y.value) || 0 };
+            const O2_m = { x: parseFloat(inO2x.value) || 0, y: parseFloat(inO2y.value) || 0 };
+            const L_O1A = parseFloat(inLO1A.value) || 1; const L_AB = parseFloat(inLAB.value) || 1;
+            const L_O0B = parseFloat(inLO0B.value) || 1; const L_O0C = parseFloat(inLO0C.value) || 1;
+            const L_O2E = parseFloat(inLO2E.value) || 1;
+            const E_loc = { x: parseFloat(inEx.value) || 0, y: parseFloat(inEy.value) || 0 };
+            const F_loc = { x: parseFloat(inFx.value) || 0, y: parseFloat(inFy.value) || 0 };
+            const D_loc = { x: parseFloat(inDx.value) || 0, y: parseFloat(inDy.value) || 0 };
+            const L_CE = Math.hypot(E_loc.x, E_loc.y);
+            const R_rotor = parseFloat(inRrotor.value) || 1;
+            const L_DT = parseFloat(inLDT.value) || 1;
+
+            // --- TỰ ĐỘNG TÍNH GÓC NGHIÊNG (AUTO-PITCH) CỦA MÁY ---
+            const x_r = tractorWorldX - 40;
+            const x_f = tractorWorldX + 180;
+            const y_r = getTerrainY(x_r);
+            const y_f = getTerrainY(x_f);
+            const rot = Math.atan2(y_f - y_r, 220); // Góc nghiêng của mặt đất dưới bánh xích
+
+            // Tọa độ Gốc O0 trong Không gian thế giới dựa trên vị trí chạm đất
+            const O0_world = {
+                x: x_r + 40 * Math.cos(rot) + 50 * Math.sin(rot),
+                y: y_r + 40 * Math.sin(rot) - 50 * Math.cos(rot)
+            };
+
+            const toWorld = (p_m) => {
+                let rx = p_m.x * Math.cos(rot) - p_m.y * Math.sin(rot);
+                let ry = p_m.x * Math.sin(rot) + p_m.y * Math.cos(rot);
+                return { x: rx + O0_world.x, y: ry + O0_world.y };
+            };
+
+            // --- TÍNH TOÁN ALPHA TỰ ĐỘNG BẰNG TÌM KIẾM NHỊ PHÂN NẾU BẬT AUTO ---
+            if (isAutoDepth) {
+                let minA = 140, maxA = 250, bestA = alphaDeg;
+                
+                for (let i = 0; i < 12; i++) {
+                    let midA = (minA + maxA) / 2;
+                    let midRad = toRad(midA);
+
+                    let t_A_m = { x: O1_m.x + L_O1A * Math.cos(midRad), y: O1_m.y - L_O1A * Math.sin(midRad) };
+                    let t_B_m = safeIntersect(t_A_m, L_AB, O0_m, L_O0B, true);
+                    let t_C_m = { x: O0_m.x + (t_B_m.x - O0_m.x) * (L_O0C / L_O0B), y: O0_m.y + (t_B_m.y - O0_m.y) * (L_O0C / L_O0B) };
+                    let t_E_m = safeIntersect(t_C_m, L_CE, O2_m, L_O2E, false);
+
+                    let t_C = toWorld(t_C_m);
+                    let t_E = toWorld(t_E_m);
+
+                    let t_theta_impl = Math.atan2(t_E.y - t_C.y, t_E.x - t_C.x) - Math.atan2(E_loc.y, E_loc.x);
+                    let t_F_world = { x: t_C.x + rotatePoint(F_loc, t_theta_impl).x, y: t_C.y + rotatePoint(F_loc, t_theta_impl).y };
+
+                    let t_depth = (t_F_world.y + R_rotor) - getTerrainY(t_F_world.x);
+
+                    if (t_depth < targetDepth) {
+                        minA = midA; 
+                    } else {
+                        maxA = midA; 
+                    }
+                    bestA = midA;
+                }
+                
+                alphaDeg = bestA;
+                alphaSlider.value = alphaDeg.toFixed(1);
+            }
+            
+            alphaVal.innerText = `${alphaDeg.toFixed(1)}°${isAutoDepth ? ' (Tự động)' : ''}`;
+            const alpha = toRad(alphaDeg);
+
+            // --- GIẢI PHƯƠNG TRÌNH ĐỘNG HỌC CUỐI CÙNG ---
+            const A_m = { x: O1_m.x + L_O1A * Math.cos(alpha), y: O1_m.y - L_O1A * Math.sin(alpha) };
+            const B_m = safeIntersect(A_m, L_AB, O0_m, L_O0B, true);
+            const dx_B = B_m.x - O0_m.x; const dy_B = B_m.y - O0_m.y;
+            const C_m = { x: O0_m.x + dx_B * (L_O0C / L_O0B), y: O0_m.y + dy_B * (L_O0C / L_O0B) };
+            const E_m = safeIntersect(C_m, L_CE, O2_m, L_O2E, false);
+            
+            const O0 = O0_world;
+            const O1 = toWorld(O1_m); const O2 = toWorld(O2_m);
+            const A = toWorld(A_m); const B = toWorld(B_m);
+            const C = toWorld(C_m); const E = toWorld(E_m);
+            
+            const angle_CE_world = Math.atan2(E.y - C.y, E.x - C.x);
+            const theta_impl = angle_CE_world - Math.atan2(E_loc.y, E_loc.x);
+
+            const F = { x: C.x + rotatePoint(F_loc, theta_impl).x, y: C.y + rotatePoint(F_loc, theta_impl).y };
+            const D = { x: C.x + rotatePoint(D_loc, theta_impl).x, y: C.y + rotatePoint(D_loc, theta_impl).y };
+
+            // TÍNH TOÁN VÀ HIỂN THỊ ĐỘ SÂU THỰC TẾ TRÊN UI
+            let actualDepth = (F.y + R_rotor) - getTerrainY(F.x);
+            if (actualDepth > 0) {
+                actualDepthVal.innerText = actualDepth.toFixed(1) + "px";
+                actualDepthVal.className = "text-xs font-bold text-red-600";
+            } else {
+                actualDepthVal.innerText = "Cao hơn đất " + Math.abs(actualDepth).toFixed(1) + "px";
+                actualDepthVal.className = "text-xs font-bold text-gray-400";
+            }
+
+            for (let wX = Math.floor(F.x - R_rotor); wX <= Math.ceil(F.x + R_rotor); wX++) {
+                let dx = wX - F.x;
+                if (dx*dx > R_rotor*R_rotor) continue; 
+                let cutY = F.y + Math.sqrt(R_rotor*R_rotor - dx*dx); 
+                if (cutY > getTrenchY(wX)) {
+                    trenchMap.set(wX, cutY); 
+                }
+            }
+
+            const angle_T = findTailboardAngle(D, L_DT, deltaH);
+            const T = { x: D.x + L_DT * Math.cos(angle_T), y: D.y + L_DT * Math.sin(angle_T) };
+
+            const time = Date.now() / 200; 
+            const G = { x: F.x + R_rotor * Math.cos(time), y: F.y + R_rotor * Math.sin(time) };
+
+            // --- BẮT ĐẦU VẼ ĐỒ HỌA ---
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.save();
+            
+            const tractorScreenX = canvas.width / 2; 
+            const viewOffsetX = tractorWorldX - tractorScreenX;
+            ctx.translate(-viewOffsetX, canvas.height / 2 - 150);
+
+            const startScrX = 0;
+            const endScrX = canvas.width;
+            const step = 2; 
+            const bottomY = 2000; 
+
+            // Vẽ địa hình
+            ctx.fillStyle = '#6e4b31';
+            ctx.beginPath();
+            ctx.moveTo(startScrX + viewOffsetX, bottomY); 
+            for (let scrX = startScrX; scrX <= endScrX; scrX += step) {
+                let wX = scrX + viewOffsetX;
+                ctx.lineTo(wX, getTrenchY(wX)); 
+            }
+            ctx.lineTo(endScrX + viewOffsetX, bottomY);   
+            ctx.fill();
+
+            ctx.beginPath();
+            for (let scrX = startScrX; scrX <= endScrX; scrX += step) {
+                let wX = scrX + viewOffsetX;
+                ctx.lineTo(wX, getTerrainY(wX));
+            }
+            ctx.strokeStyle = 'rgba(90, 61, 40, 0.4)'; ctx.lineWidth = 1; ctx.stroke();
+
+            ctx.fillStyle = soilPattern;
+            ctx.beginPath();
+            let firstWx = startScrX + viewOffsetX;
+            ctx.moveTo(firstWx, getTrenchY(firstWx));
+            
+            for (let scrX = startScrX; scrX <= endScrX; scrX += step) {
+                let wX = scrX + viewOffsetX;
+                ctx.lineTo(wX, getTrenchY(wX));
+            }
+            for (let scrX = endScrX; scrX >= startScrX; scrX -= step) {
+                let wX = scrX + viewOffsetX;
+                ctx.lineTo(wX, getSurfaceY(wX, deltaH));
+            }
+            ctx.fill();
+
+            ctx.beginPath();
+            for (let scrX = startScrX; scrX <= endScrX; scrX += step) {
+                let wX = scrX + viewOffsetX;
+                ctx.lineTo(wX, getSurfaceY(wX, deltaH));
+            }
+            ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = '#1f2937'; ctx.font = 'bold 12px Arial';
+            let labelX_Nature = viewOffsetX + tractorScreenX + 50; 
+            ctx.fillText("Untiled layer", labelX_Nature, getTerrainY(labelX_Nature) - 20);
+            
+            if (trenchMap.size > 0) {
+                let labelX_Tilled = viewOffsetX + 50; 
+                ctx.fillText(`Disturbed soil layer(Δh = ${deltaH})`, labelX_Tilled, getSurfaceY(labelX_Tilled, deltaH) - 20);
+            }
+
+            // --- VẼ SƠ ĐỒ ĐỘNG HỌC ---
+            ctx.globalAlpha = 0.4;
+            drawTractorGhost(O0, rot); 
+            drawImplementGhost(C, theta_impl, E_loc, F_loc, D_loc);
+            ctx.globalAlpha = 1.0;
+
+            const dLine = (p1, p2, c, w) => { ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.strokeStyle=c; ctx.lineWidth=w; ctx.stroke(); };
+            
+            dLine(O1, A, '#00bfff', 4); dLine(A, B, '#00bfff', 4); dLine(O0, B, '#00bfff', 4);
+            dLine(B, C, '#ff0000', 4); dLine(O2, E, '#ff0000', 4);
+            dLine(C, F, '#008080', 3); dLine(F, D, '#008080', 3); dLine(D, C, '#008080', 3); dLine(F, G, '#008080', 2);
+            dLine(D, T, '#32cd32', 4); 
+
+            ctx.beginPath(); ctx.arc(F.x, F.y, R_rotor, 0, Math.PI * 2);
+            ctx.setLineDash([8, 8]); ctx.strokeStyle = '#000000'; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
+
+            // Ký hiệu điểm
+            const dPt = (p, l, c='#6b7280') => { ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI*2); ctx.fillStyle=c; ctx.fill(); ctx.strokeStyle='#1f2937'; ctx.lineWidth=1; ctx.stroke(); if(l){ctx.fillStyle='#111827'; ctx.font='bold 14px Arial'; ctx.fillText(l, p.x+8, p.y-8);} };
+            
+            dPt(O0, "O₀", '#eab308'); dPt(O1, "O₁"); dPt(O2, "O₂"); dPt(A, "A", '#fff');
+            
+            ctx.strokeStyle = '#00bfff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(A.x, A.y, 5, 0, Math.PI*2); ctx.stroke();
+            ctx.fillStyle = '#e9d5ff'; ctx.fillRect(B.x - 6, B.y - 12, 12, 24); ctx.strokeStyle = '#9333ea'; ctx.strokeRect(B.x - 6, B.y - 12, 12, 24); dPt(B, "B");
+            dPt(C, "C"); dPt(E, "E"); dPt(D, "D"); dPt(F, "F", '#000'); dPt(G, "G", '#ff0000'); dPt(T, "T", '#8b5cf6');
+
+            // --- 6. ON-CANVAS UI OVERLAYS (Nhãn thông số trôi nổi) ---
+            
+            // Hàm vẽ thẻ thông số
+            function drawBadge(x, y, text, color) {
+                ctx.font = 'bold 12px Arial';
+                const textWidth = ctx.measureText(text).width;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.roundRect(x, y, textWidth + 12, 20, 4);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = color;
+                ctx.fillText(text, x + 6, y + 14);
+            }
+
+            // A. Góc tay nâng tại O1
+            ctx.beginPath();
+            ctx.moveTo(O1.x, O1.y); 
+            ctx.lineTo(O1.x + 35 * Math.cos(rot), O1.y + 35 * Math.sin(rot)); // Trục ngang của thân máy
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5; ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.arc(O1.x, O1.y, 20, rot, rot - alpha, true);
+            ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 2; ctx.stroke();
+            drawBadge(O1.x + 5, O1.y - 35, `α: ${alphaDeg.toFixed(1)}°`, '#2563eb');
+
+            // B. Góc tấm chắn tại D (beta) - Tính bằng góc ngoài CDT (giữa hướng kéo dài CD và DT)
+            let angle_CD = Math.atan2(D.y - C.y, D.x - C.x);
+            let betaRad = angle_T - angle_CD;
+            
+            // Đưa về khoảng [-PI, PI] để vẽ cung góc nhỏ nhất
+            while (betaRad > Math.PI) betaRad -= 2 * Math.PI;
+            while (betaRad < -Math.PI) betaRad += 2 * Math.PI;
+            
+            let betaDeg = Math.abs(betaRad * 180 / Math.PI).toFixed(1);
+
+            ctx.beginPath();
+            ctx.moveTo(D.x, D.y); 
+            // Kéo dài đường CD thêm một chút để làm chuẩn
+            ctx.lineTo(D.x + 30 * Math.cos(angle_CD), D.y + 30 * Math.sin(angle_CD));
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+            
+            ctx.beginPath();
+            // Vẽ cung từ hướng kéo dài CD đến DT
+            ctx.arc(D.x, D.y, 20, angle_CD, angle_T, betaRad < 0);
+            ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 2; ctx.stroke();
+            drawBadge(D.x - 25, D.y + 25, `β: ${betaDeg}°`, '#16a34a');
+
+            // C. Thước đo độ sâu xới tại lưỡi phay
+            let depthText = actualDepth > 0 ? `Depth: ${actualDepth.toFixed(1)}` : `Depth:- ${Math.abs(actualDepth).toFixed(1)}`;
+            let depthColor = actualDepth > 0 ? '#dc2626' : '#6b7280';
+            
+            if (actualDepth > 0) {
+                let groundY = getTerrainY(F.x);
+                let bottomY = F.y + R_rotor;
+                
+                // Trục dọc
+                ctx.beginPath();
+                ctx.moveTo(F.x + R_rotor + 15, groundY);
+                ctx.lineTo(F.x + R_rotor + 15, bottomY);
+                ctx.strokeStyle = depthColor; ctx.lineWidth = 2; ctx.stroke();
+                
+                // 2 gạch ngang chặn
+                ctx.beginPath(); ctx.moveTo(F.x + R_rotor + 10, groundY); ctx.lineTo(F.x + R_rotor + 20, groundY); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(F.x + R_rotor + 10, bottomY); ctx.lineTo(F.x + R_rotor + 20, bottomY); ctx.stroke();
+
+                drawBadge(F.x + R_rotor + 22, (groundY + bottomY)/2 - 10, depthText, depthColor);
+            } else {
+                drawBadge(F.x - 30, F.y + R_rotor + 15, depthText, depthColor);
+            }
+
+            ctx.restore();
+            requestAnimationFrame(draw);
+        }
+
+        // Lắng nghe sự kiện
+        [alphaSlider, targetDepthSlider, speedSlider, deltaHSlider, inO1x, inO1y, inO2x, inO2y, inLO1A, inLAB, inLO0B, inLO0C, inLO2E, inEx, inEy, inFx, inFy, inDx, inDy, inLDT, inRrotor].forEach(el => el.addEventListener('input', () => {})); 
+
+        // Bắt đầu vòng lặp
+        requestAnimationFrame(draw);
+    </script>
+</body>
+</html>
