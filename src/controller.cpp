@@ -11,8 +11,8 @@ volatile float g_lifting_filtered = 0.0f;
 volatile float g_tail_filtered = 0.0f;
 volatile float g_depth_target = 20.0f;
 volatile float g_Kp = 2.336f;
-volatile float g_Ki = 0.01f;
-volatile float g_Kd = 1.0f;
+volatile float g_Ki = 0.05f;
+volatile float g_Kd = 1.2f;
 volatile float g_K1 = 2.318f;
 volatile float g_K2 = 0.05f;
 volatile float g_K = 8.229f;
@@ -40,7 +40,7 @@ volatile float g_dot_alpha_ref = 0.0f;
 volatile float g_ddot_alpha_ref = 0.0f;
 volatile float g_tailboardangle = 0.0f;
 
-volatile float g_fc_lifting = 8.3f, g_fc_tailboard = 10.0f, g_omega_ref = 3.0f, g_fc_de = 2.3f;
+volatile float g_fc_lifting = 8.3f, g_fc_tailboard = 10.0f, g_omega_ref = 3.9f, g_fc_de = 2.3f;
 
 volatile float g_liftingangle = 0.0f;
 volatile float g_e = 0.0f;
@@ -101,29 +101,27 @@ const float GAIN_DA_DD = 0.1172f;
 //     return fmaxf(11.0f, fminf(30.0f, alpha_ref));
 //}
 
-double calculate_estimate_depth(float liftingangle, float tailboardangle, float heightsoil)
-{
-
-    float depth = 58.44071638f;
-    depth += (-1.76466799f) * liftingangle;
-    depth += (1.77581588f) * tailboardangle;
-    depth += (-0.51154047f) * heightsoil;
-    depth += (0.11554560f) * liftingangle * liftingangle;
-    depth += (-0.03247173f) * liftingangle * tailboardangle;
-    depth += (0.00988274f) * liftingangle * heightsoil;
-    depth += (0.00282240f) * tailboardangle * tailboardangle;
-    depth += (-0.00216058f) * tailboardangle * heightsoil;
-    depth += (-0.00001325f) * heightsoil * heightsoil;
+float calculate_estimate_depth(float liftingangle, float tailboardangle, float heightsoil) {
+    float depth = 53.76519901f;
+    depth += (-0.42598060f) * liftingangle;
+    depth += (1.48380231f) * tailboardangle;
+    depth += (-0.40170446f) * heightsoil;
+    depth += (0.04849764f) * liftingangle * liftingangle;
+    depth += (-0.00073745f) * liftingangle * tailboardangle;
+    depth += (-0.00000000f) * liftingangle * heightsoil;
+    depth += (-0.00101260f) * tailboardangle * tailboardangle;
+    depth += (0.00044869f) * tailboardangle * heightsoil;
+    depth += (-0.00080609f) * heightsoil * heightsoil;
     return depth;
 }
 
 float get_alpha_ref(float alpha, float beta_actual, float heightsoil, float depth_target)
 {
-    // Các hệ số từ hàm calculate_estimate_depth ban đầu của bạn
-    const float C1 = -1.76466799f;
-    const float C4 = 0.11554560f;  // Coeff: alpha*alpha
-    const float C5 = -0.03247173f; // Coeff: alpha*beta
-    const float C6 = 0.00988274f;  // Coeff: alpha*heightsoil
+    // Các hệ số từ hàm calculate_estimate_depth (phiên bản Ràng buộc Vật lý mới)
+    const float C1 = -0.42598060f;
+    const float C4 = 0.04849764f;  // Coeff: alpha*alpha
+    const float C5 = -0.00073745f; // Coeff: alpha*beta
+    const float C6 = 0.00000000f;  // Coeff: alpha*heightsoil
 
     // 1. Tính độ sâu hiện tại từ mô hình đầy đủ (đã bao gồm ảnh hưởng của địa hình qua beta_actual)
     float depth_est = (float)calculate_estimate_depth(alpha, beta_actual, heightsoil);
@@ -131,8 +129,11 @@ float get_alpha_ref(float alpha, float beta_actual, float heightsoil, float dept
     // 2. Tính đạo hàm riêng chính xác theo alpha (Dựa trên mô hình đa biến)
     // dDepth/dAlpha = C1 + 2*C4*alpha + C5*beta + C6*heightsoil
     float dDepth_dAlpha = C1 + 2.0f * C4 * alpha + C5 * beta_actual + C6 * heightsoil;
-    // printf("dDepth_dAlpha %.2f \n", dDepth_dAlpha);
-    // 3. Kiểm soát chia cho 0
+
+    // Ràng buộc đạo hàm luôn dương (tối thiểu là 0.5) để tránh hiện tượng đảo dấu (phản hồi dương)
+    dDepth_dAlpha = fmaxf(0.5f, dDepth_dAlpha);
+
+    // 3. Kiểm soát chia cho 0 (Đã an toàn do ràng buộc >= 0.5f ở trên)
     if (fabsf(dDepth_dAlpha) < 1e-4f)
     {
         return alpha; // Nếu độ dốc quá nhỏ, giữ nguyên alpha để tránh nhảy vọt
@@ -140,13 +141,13 @@ float get_alpha_ref(float alpha, float beta_actual, float heightsoil, float dept
 
     // 4. Tính toán sai số và cập nhật
     float depth_err = depth_target - depth_est;
-    // dDepth_dAlpha =1.2;
-    // Thêm hệ số giảm chấn (Damping) K = 0.5 để hệ thống không bị "giật"
-    const float K = 0.5f;
+    
+    // Thêm hệ số giảm chấn (Damping) K = 0.1 để hệ thống không bị "giật"
+    const float K = 0.1f;
     float alpha_ref = alpha + K * (depth_err / dDepth_dAlpha);
 
     // 5. Giới hạn vật lý
-    return fmaxf(0.0f, fminf(35.0f, alpha_ref));
+    return fmaxf(11.0f, fminf(35.0f, alpha_ref));
 }
 
 void initMotor()
