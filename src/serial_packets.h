@@ -16,7 +16,7 @@ struct __attribute__((__packed__)) SensorPacket
     uint8_t checksum;
 };
 
-// Cấu trúc gói tin Telemetry gửi lên PC (52 bytes)
+// Cấu trúc gói tin Telemetry gửi lên PC (60 bytes)
 struct __attribute__((__packed__)) ControllerTelemetryPacket
 {
     uint8_t header1 = 0xAA;
@@ -34,6 +34,7 @@ struct __attribute__((__packed__)) ControllerTelemetryPacket
     float u_sw_i;
     float estimate_depth;
     float tailangle;
+    float sp_raw;
     uint8_t limitStatus;
     uint8_t checksum;
 };

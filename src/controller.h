@@ -70,8 +70,18 @@ extern volatile bool limitFwdActive;
 extern volatile bool limitRevActive;
 
 // Hàm ước lượng và điều khiển
-double calculate_estimate_depth(double liftingange, double tailboardangle);
-float get_alpha_ref(float alpha, float beta_actual, float depth_target);
+float calculate_estimate_depth(
+    float liftingangle,
+    float tailboardangle,
+    float heightsoil
+);
+
+float get_alpha_ref(
+    float alpha,
+    float beta_actual,
+    float heightsoil,
+    float depth_target
+);
 void initMotor();
 void driveActuator(float u);
 void runController();

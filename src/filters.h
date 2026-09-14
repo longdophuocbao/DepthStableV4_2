@@ -88,37 +88,120 @@ struct MedianFilter
     }
 };
 
+// struct ReferenceFilter
+// {
+//     float x1, x2;
+//     float omega;
+//     float zeta;
+
+//     void init(float _omega, float _zeta)
+//     {
+//         omega = _omega;
+//         zeta = _zeta;
+//         x1 = x2 = 0.0f;
+//     }
+
+//     void reinit(float _omega, float _zeta)
+//     {
+//         omega = _omega;
+//         zeta = _zeta;
+//     }
+
+//     struct FilterOutput
+//     {
+//         float val, dot, ddot;
+//     };
+    
+//     FilterOutput update(float r, float dt)
+//     {
+//         float error = r - x1;
+//         float x_ddot = (omega * omega) * error - (2.0f * zeta * omega) * x2;
+//         x2 += x_ddot * dt;
+//         x1 += x2 * dt;
+//         return {x1, x2, x_ddot};
+//     }
+// };
+
+
 struct ReferenceFilter
 {
     float x1, x2;
     float omega;
     float zeta;
 
-    void init(float _omega, float _zeta)
+    float vmax;
+    float amax;
+
+    void init(float _omega,
+              float _zeta,
+              float _vmax = 8.0f,
+              float _amax = 20.0f)
     {
         omega = _omega;
-        zeta = _zeta;
-        x1 = x2 = 0.0f;
+        zeta  = _zeta;
+
+        vmax = _vmax;
+        amax = _amax;
+
+        x1 = 0.0f;
+        x2 = 0.0f;
     }
 
-    void reinit(float _omega, float _zeta)
+    void reinit(float _omega,
+                float _zeta,
+                float _vmax = 8.0f,
+                float _amax = 20.0f)
     {
         omega = _omega;
-        zeta = _zeta;
+        zeta  = _zeta;
+
+        vmax = _vmax;
+        amax = _amax;
     }
 
     struct FilterOutput
     {
-        float val, dot, ddot;
+        float val;
+        float dot;
+        float ddot;
     };
-    
+
     FilterOutput update(float r, float dt)
     {
+        // Position error
         float error = r - x1;
-        float x_ddot = (omega * omega) * error - (2.0f * zeta * omega) * x2;
+
+        // Desired acceleration of second-order filter
+        float x_ddot =
+            omega * omega * error
+            - 2.0f * zeta * omega * x2;
+
+        // ==========================================
+        // 1. Acceleration limitation
+        // ==========================================
+        x_ddot = constrain(x_ddot, -amax, amax);
+
+        // ==========================================
+        // 2. Velocity integration
+        // ==========================================
+        float x2_old = x2;
+
         x2 += x_ddot * dt;
+
+        // ==========================================
+        // 3. Velocity limitation
+        // ==========================================
+        x2 = constrain(x2, -vmax, vmax);
+
+        // Effective acceleration after velocity limit
+        float x_ddot_actual = (x2 - x2_old) / dt;
+
+        // ==========================================
+        // 4. Position integration
+        // ==========================================
         x1 += x2 * dt;
-        return {x1, x2, x_ddot};
+
+        return {x1, x2, x_ddot_actual};
     }
 };
 

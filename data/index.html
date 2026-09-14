@@ -2042,7 +2042,7 @@
                 outputKeys = [
                     "real_time", "time_s", "y_pred", "est_depth", "mode",
                     "lift_raw", "lift_filt", "tail_raw", "tail_filt", "dot_alpha_raw",
-                    "depth_target", "sp_ref", "sp_amp", "sp_freq", "dot_alpha_ref", "ddot_alpha_ref", "alpha_manual", "omega_ref",
+                    "depth_target", "sp_ref", "sp_raw", "sp_amp", "sp_freq", "dot_alpha_ref", "ddot_alpha_ref", "alpha_manual", "omega_ref",
                     "e", "de", "de_raw", "s", "s_comp_p", "s_comp_i", "s_comp_d",
                     "u", "u_eq", "ueq_comp_alpha", "ueq_comp_ypred", "ueq_comp_ref", "ueq_comp_de", "ueq_comp_e",
                     "u_sw", "u_sw_i", "usw_comp_prop", "usw_comp_int",
@@ -2056,7 +2056,7 @@
                 outputKeys = [
                     "real_time", "time_s", "y_pred", "est_depth", "mode",
                     "lift_raw", "lift_filt", "tail_raw", "tail_filt", "ch2_raw", "ch2_filt", "dot_alpha_raw",
-                    "depth_target", "sp_ref", "sp_amp", "sp_freq", "dot_alpha_ref", "ddot_alpha_ref", "alpha_manual", "omega_ref",
+                    "depth_target", "sp_ref", "sp_raw", "sp_amp", "sp_freq", "dot_alpha_ref", "ddot_alpha_ref", "alpha_manual", "omega_ref",
                     "e", "de", "s", "u", "u_eq", "u_sw", "u_sw_i",
                     "Kp", "Ki", "Kd", "K1", "K2",
                     "K", "tau1", "L", "fc_lift", "fc_tail", "lift_offset", "tail_offset", "e_int"
@@ -2072,7 +2072,7 @@
                 const values = outputKeys.map(k => {
                     if (row[k] !== undefined) {
                         if (typeof row[k] === 'number') {
-                            if (k === 'time_s' || k === 'y_pred' || k === 'est_depth' || k === 'lift_filt' || k === 'lift_raw' || k === 'tail_filt' || k === 'tail_raw' || k === 'ch2_filt' || k === 'ch2_raw' || k === 'dot_alpha_raw' || k === 'depth_target' || k === 'sp_ref' || k === 'alpha_manual' || k === 'rpm' || k === 'ch3_raw' || k === 'u') {
+                            if (k === 'time_s' || k === 'y_pred' || k === 'est_depth' || k === 'lift_filt' || k === 'lift_raw' || k === 'tail_filt' || k === 'tail_raw' || k === 'ch2_filt' || k === 'ch2_raw' || k === 'dot_alpha_raw' || k === 'depth_target' || k === 'sp_ref' || k === 'sp_raw' || k === 'alpha_manual' || k === 'rpm' || k === 'ch3_raw' || k === 'u') {
                                 return row[k].toFixed(2);
                             }
                             return row[k].toFixed(4);
@@ -2211,7 +2211,7 @@
 
                         let targetSize = 20;
                         if (rxBuffer[1] === 0x55) targetSize = 20; // Gói cảm biến gốc Tractor là 20 bytes
-                        else if (rxBuffer[1] === 0x56) targetSize = 56;
+                        else if (rxBuffer[1] === 0x56) targetSize = 60;
                         else if (rxBuffer[1] === 0x57) targetSize = 89;
                         
                         if (rxIndex === targetSize) {
@@ -2292,16 +2292,15 @@
                                             "rpm": rpm3,
                                             "ch3_raw": rpm3,
                                             "dot_alpha_raw": latestDotAlphaRaw,
-                                            "depth_target": parseFloat(document.getElementById('cfg-depth-target').value) || 0.0,
+                                            "depth_target": hardwareConfigCache.depthTarget,
                                             "sp_ref": latestSetpoint,
-                                            "depth_target": configCache.depthTarget,
-                                            "sp_ref": latestSetpoint,
-                                            "sp_amp": configCache.spAmp,
-                                            "sp_freq": configCache.spFreq,
+                                            "sp_raw": window.latestSpRaw || 0.0,
+                                            "sp_amp": hardwareConfigCache.spAmp,
+                                            "sp_freq": hardwareConfigCache.spFreq,
                                             "dot_alpha_ref": latestDotAlphaRef,
                                             "ddot_alpha_ref": latestDdotAlphaRef,
-                                            "alpha_manual": configCache.alphaManual,
-                                            "omega_ref": configCache.fcRef,
+                                            "alpha_manual": hardwareConfigCache.alphaManual,
+                                            "omega_ref": hardwareConfigCache.fcRef,
                                             "e": latestErrorE,
                                             "de": latestErrorDe,
                                             "de_raw": latestDeRaw,
@@ -2320,16 +2319,16 @@
                                             "u_sw_i": latestUSwI,
                                             "usw_comp_prop": latestUswCompProp,
                                             "usw_comp_int": latestUswCompInt,
-                                            "Kp": configCache.Kp,
-                                            "Ki": configCache.Ki,
-                                            "Kd": configCache.Kd,
-                                            "K1": configCache.K1,
-                                            "K2": configCache.K2,
-                                            "K": configCache.K,
-                                            "tau1": configCache.tau1,
-                                            "L": configCache.L,
-                                            "fc_lift": configCache.fcLift,
-                                            "fc_tail": configCache.fcTail,
+                                            "Kp": hardwareConfigCache.Kp,
+                                            "Ki": hardwareConfigCache.Ki,
+                                            "Kd": hardwareConfigCache.Kd,
+                                            "K1": hardwareConfigCache.K1,
+                                            "K2": hardwareConfigCache.K2,
+                                            "K": hardwareConfigCache.K,
+                                            "tau1": hardwareConfigCache.tau1,
+                                            "L": hardwareConfigCache.L,
+                                            "fc_lift": hardwareConfigCache.fcLift,
+                                            "fc_tail": hardwareConfigCache.fcTail,
                                             "lift_offset": offsetCh0,
                                             "tail_offset": offsetCh1,
                                             "e_int": latestEInt
@@ -2474,17 +2473,12 @@
 
         // --- HÀM HELPER CHO BỘ ĐIỀU KHIỂN & TELEMETRY ---
 
+        const hardwareConfigCache = {
+            depthTarget: 0.0, Kp: 0.0, Ki: 0.0, Kd: 0.0, K1: 0.0, K2: 0.0, K: 0.0, tau1: 0.0, L: 0.0,
+            alphaManual: 0.0, spAmp: 0.0, spFreq: 0.0, uDirect: 0.0, fcLift: 10.0, fcTail: 10.0, fcDe: 10.0, fcRef: 8.0, mode: 0
+        };
+
         function parseParamsPacket(buf) {
-            // Bỏ qua nếu người dùng đang nhập liệu (đang focus vào ô nhập hoặc select)
-            if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT')) {
-                return;
-            }
-            
-            // Bỏ qua nếu người dùng vừa bấm lưu cấu hình trong vòng 3 giây trước đó
-            if (Date.now() - lastReceivedParamsTime < 3000) {
-                return;
-            }
-            
             const dataView = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
             
             const depth_target = dataView.getFloat32(2, true);
@@ -2510,7 +2504,38 @@
             const fc_ref = dataView.getFloat32(82, true);
             const mode = dataView.getUint8(86);
             const run_state = dataView.getUint8(87);
+
+            // Cập nhật cấu hình phần cứng thực tế (luôn cập nhật để đồng bộ với mạch)
+            hardwareConfigCache.depthTarget = depth_target;
+            hardwareConfigCache.Kp = Kp;
+            hardwareConfigCache.Ki = Ki;
+            hardwareConfigCache.Kd = Kd;
+            hardwareConfigCache.K1 = K1;
+            hardwareConfigCache.K2 = K2;
+            hardwareConfigCache.K = K;
+            hardwareConfigCache.tau1 = tau1;
+            hardwareConfigCache.L = L;
+            hardwareConfigCache.alphaManual = alpha_manual;
+            hardwareConfigCache.spAmp = sp_amp;
+            hardwareConfigCache.spFreq = sp_freq;
+            hardwareConfigCache.uDirect = u_direct;
+            hardwareConfigCache.fcLift = fc_lift;
+            hardwareConfigCache.fcTail = fc_tail;
+            hardwareConfigCache.fcDe = fc_de;
+            hardwareConfigCache.fcRef = fc_ref;
+            hardwareConfigCache.mode = mode;
+
             latestMode = mode;
+
+            // Bỏ qua cập nhật UI nếu người dùng đang nhập liệu (đang focus vào ô nhập hoặc select)
+            if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT')) {
+                return;
+            }
+            
+            // Bỏ qua cập nhật UI nếu người dùng vừa bấm lưu cấu hình trong vòng 3 giây trước đó
+            if (Date.now() - lastReceivedParamsTime < 3000) {
+                return;
+            }
             
             // Điền các giá trị vào các ô cấu hình trên UI
             document.getElementById('cfg-depth-target').value = depth_target.toFixed(1);
@@ -2656,6 +2681,9 @@
             const u_sw_i = dataView.getFloat32(42, true);
             const estimate_depth = dataView.getFloat32(46, true);
             const tailangle = dataView.getFloat32(50, true);
+            const sp_raw = dataView.getFloat32(54, true);
+
+            window.latestSpRaw = sp_raw;
 
             // Cập nhật bộ nhớ đệm
             latestSetpoint = setpoint;
@@ -2704,8 +2732,8 @@
             latestDdotAlphaRef = ddot_setpoint;
 
             // Cập nhật Response Time cho vòng sâu và vòng alpha (Dùng giá trị cached)
-            const mode = configCache.mode;
-            const depth_target = configCache.depthTarget;
+            const mode = hardwareConfigCache.mode;
+            const depth_target = hardwareConfigCache.depthTarget;
             
             updateResponseTime(depthRt, depth_target, estimate_depth, nowSec);
             updateResponseTime(alphaRt, setpoint, liftingangle, nowSec);
@@ -2723,13 +2751,13 @@
             updateTimeUI(elAlphaTime, alphaRt);
 
             // --- TÍNH TOÁN THÀNH PHẦN MẶT TRƯỢT S (P, I, D) (Dùng giá trị cached) ---
-            const Kp = configCache.Kp;
-            const Ki = configCache.Ki;
-            const Kd = configCache.Kd;
-            const K1 = configCache.K1;
-            const K2 = configCache.K2;
-            const K = configCache.K;
-            const tau1 = configCache.tau1;
+            const Kp = hardwareConfigCache.Kp;
+            const Ki = hardwareConfigCache.Ki;
+            const Kd = hardwareConfigCache.Kd;
+            const K1 = hardwareConfigCache.K1;
+            const K2 = hardwareConfigCache.K2;
+            const K = hardwareConfigCache.K;
+            const tau1 = hardwareConfigCache.tau1;
 
             const p_comp = Kp * e;
             const d_comp = Kd * de;

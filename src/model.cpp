@@ -4,20 +4,23 @@ void FirstOrderIntegratedModelWithDelay::init(float dt) {
     y = 0.0f;
     v = 0.0f;
     if (L > 0.0f && dt > 0.0f) {
-        delay_steps = (size_t)roundf(L / dt);
-        if (delay_steps < 1) delay_steps = 1;
-        u_history.assign(delay_steps, 0.0f);
+        size_t steps = (size_t)roundf(L / dt);
+        if (steps < 1) steps = 1;
+        if (steps > MAX_DELAY_STEPS) steps = MAX_DELAY_STEPS; // Chặn an toàn chống tràn mảng
+        delay_steps = steps;
     } else {
         delay_steps = 0;
-        u_history.clear();
     }
+    
+    // Xóa trắng mảng tĩnh về 0
+    memset(u_history, 0, sizeof(u_history));
     history_index = 0;
 }
 
 void FirstOrderIntegratedModelWithDelay::reset() {
     y = 0.0f;
     v = 0.0f;
-    std::fill(u_history.begin(), u_history.end(), 0.0f);
+    memset(u_history, 0, sizeof(u_history));
     history_index = 0;
 }
 

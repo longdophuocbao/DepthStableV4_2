@@ -10,14 +10,14 @@ ESP32PWM pwmIN2;
 volatile float g_lifting_filtered = 0.0f;
 volatile float g_tail_filtered = 0.0f;
 volatile float g_depth_target = 20.0f;
-volatile float g_Kp = 2.336f;
-volatile float g_Ki = 0.05f;
-volatile float g_Kd = 1.2f;
-volatile float g_K1 = 2.318f;
-volatile float g_K2 = 0.05f;
-volatile float g_K = 8.229f;
-volatile float g_tau1 = 0.486f;
-volatile float g_L = 0.033f;
+volatile float g_Kp = 3.2f;//2.34f;
+volatile float g_Ki = 0.02f;//0.2f;
+volatile float g_Kd = 1.0f;//1.2f;
+volatile float g_K1 = 2.7f;//2.32f;
+volatile float g_K2 = 0.01f;//0.08f;
+volatile float g_K = 13.4f;
+volatile float g_tau1 = 0.49f;
+volatile float g_L = 0.10f;
 volatile int g_mode = 1;
 volatile bool g_run_state = false;
 volatile float g_alpha_manual = 20.0f;
@@ -40,7 +40,7 @@ volatile float g_dot_alpha_ref = 0.0f;
 volatile float g_ddot_alpha_ref = 0.0f;
 volatile float g_tailboardangle = 0.0f;
 
-volatile float g_fc_lifting = 8.3f, g_fc_tailboard = 10.0f, g_omega_ref = 3.9f, g_fc_de = 2.3f;
+volatile float g_fc_lifting = 5.0f, g_fc_tailboard = 5.0f, g_omega_ref = 2.0f, g_fc_de = 4.0f;
 
 volatile float g_liftingangle = 0.0f;
 volatile float g_e = 0.0f;
@@ -101,7 +101,8 @@ const float GAIN_DA_DD = 0.1172f;
 //     return fmaxf(11.0f, fminf(30.0f, alpha_ref));
 //}
 
-float calculate_estimate_depth(float liftingangle, float tailboardangle, float heightsoil) {
+float calculate_estimate_depth(float liftingangle, float tailboardangle, float heightsoil)
+{
     float depth = 53.76519901f;
     depth += (-0.42598060f) * liftingangle;
     depth += (1.48380231f) * tailboardangle;
@@ -112,11 +113,15 @@ float calculate_estimate_depth(float liftingangle, float tailboardangle, float h
     depth += (-0.00101260f) * tailboardangle * tailboardangle;
     depth += (0.00044869f) * tailboardangle * heightsoil;
     depth += (-0.00080609f) * heightsoil * heightsoil;
+    depth -=15.0f;
     return depth;
 }
 
 float get_alpha_ref(float alpha, float beta_actual, float heightsoil, float depth_target)
 {
+    if (beta_actual<20.0f)
+        return 15.0f;
+
     // Các hệ số từ hàm calculate_estimate_depth (phiên bản Ràng buộc Vật lý mới)
     const float C1 = -0.42598060f;
     const float C4 = 0.04849764f;  // Coeff: alpha*alpha
@@ -130,24 +135,30 @@ float get_alpha_ref(float alpha, float beta_actual, float heightsoil, float dept
     // dDepth/dAlpha = C1 + 2*C4*alpha + C5*beta + C6*heightsoil
     float dDepth_dAlpha = C1 + 2.0f * C4 * alpha + C5 * beta_actual + C6 * heightsoil;
 
-    // Ràng buộc đạo hàm luôn dương (tối thiểu là 0.5) để tránh hiện tượng đảo dấu (phản hồi dương)
-    dDepth_dAlpha = fmaxf(0.5f, dDepth_dAlpha);
+    // Ràng buộc đạo hàm luôn dương (tối thiểu là 0.1) để tránh hiện tượng đảo dấu (phản hồi dương)
+    dDepth_dAlpha = fmaxf(0.1f, dDepth_dAlpha);
 
     // 3. Kiểm soát chia cho 0 (Đã an toàn do ràng buộc >= 0.5f ở trên)
-    if (fabsf(dDepth_dAlpha) < 1e-4f)
-    {
-        return alpha; // Nếu độ dốc quá nhỏ, giữ nguyên alpha để tránh nhảy vọt
-    }
+    // if (fabsf(dDepth_dAlpha) < 1e-4f)
+    // {
+    //     return alpha; // Nếu độ dốc quá nhỏ, giữ nguyên alpha để tránh nhảy vọt
+    // }
 
     // 4. Tính toán sai số và cập nhật
     float depth_err = depth_target - depth_est;
-    
-    // Thêm hệ số giảm chấn (Damping) K = 0.1 để hệ thống không bị "giật"
-    const float K = 0.1f;
-    float alpha_ref = alpha + K * (depth_err / dDepth_dAlpha);
 
+    // Khi đã có Reference Filter làm mượt quỹ đạo ở vòng ngoài, K đặt bằng 1.0f để tìm điểm đích nhanh nhất
+    const float K = 0.50f;
+    // float alpha_ref = alpha + K * (depth_err / dDepth_dAlpha);
+    float delta_alpha =
+    K * (depth_err / dDepth_dAlpha);
+
+    // Không cho Newton correction thay đổi quá lớn trong một lần
+    delta_alpha = constrain(delta_alpha, -5.0f, 5.0f);
+
+    float alpha_ref = alpha + delta_alpha;
     // 5. Giới hạn vật lý
-    return fmaxf(11.0f, fminf(35.0f, alpha_ref));
+    return fmaxf(5.0f, fminf(35.0f, alpha_ref));
 }
 
 void initMotor()
@@ -228,10 +239,12 @@ void runController()
     else
         return;
 
-    float sp_raw = 20.0f;
+
+    static float sp_raw = 20.0f;
+
     if (mode == 0)
     {
-        sp_raw = (float)get_alpha_ref(liftingangle, tailangle, 0.0, depth_target);
+        sp_raw = (float)get_alpha_ref(liftingangle, tailangle, 40.0, depth_target);
     }
     else if (mode == 1)
     {
@@ -251,12 +264,14 @@ void runController()
     {
         sp_raw = liftingangle;
     }
+
     sp_raw = constrain(sp_raw, 0.0f, 40.0f);
     g_sp_raw_val = sp_raw;
 
     static float u_sw_int = 0.0f;
     static float u_prev = 0.0f;
     static float y_pred_prev = 0.0f;
+
     static int prev_mode = -1;
     static bool prev_run_state = false;
     static bool first_run = true;
@@ -274,24 +289,31 @@ void runController()
     prev_mode = mode;
     prev_run_state = run_state;
 
-    float estimatedepth = (float)calculate_estimate_depth(liftingangle, tailangle, 0.0);
+    float estimatedepth = (float)calculate_estimate_depth(liftingangle, tailangle, 40.0);
+
+    // =========================================
+    // UPDATE MODEL DÙ RUN HAY STOP
+    // =========================================
+    if (dirty)
+    {
+        g_model_wd.K = -K;
+        g_model_wd.tau1 = tau1;
+        g_model_wd.L = L;
+        g_model_wd.init(DT);
+        g_model_nd.K = -K;
+        g_model_nd.tau1 = tau1;
+        g_model_nd.L = 0.0f;
+        g_model_nd.init(DT);
+    }
 
     if (run_state)
     {
-        if (dirty)
-        {
-            g_model_wd.K = -K;
-            g_model_wd.tau1 = tau1;
-            g_model_wd.L = L;
-            g_model_wd.init(DT);
-            g_model_nd.K = -K;
-            g_model_nd.tau1 = tau1;
-            g_model_nd.L = 0.0f;
-            g_model_nd.init(DT);
-        }
 
         ReferenceFilter::FilterOutput refOut = refFilter.update(sp_raw, DT);
         float alpha_ref = refOut.val, dot_alpha_ref = refOut.dot, ddot_alpha_ref = refOut.ddot;
+
+        // Giới hạn biên độ gia tốc tham chiếu để tránh ép xi-lanh bão hòa
+        // ddot_alpha_ref = constrain(ddot_alpha_ref, -15.0f, 15.0f); // deg/s^2
 
         if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
         {
@@ -302,8 +324,10 @@ void runController()
             xSemaphoreGive(g_mutex);
         }
 
+        // --- Cập nhật khối Smith Predictor ---
         float y_m = g_model_nd.step(u_prev, DT);
         float y_m_d = g_model_wd.step(u_prev, DT);
+
         float y_pred = liftingangle + (y_m - y_m_d);
 
         float delta_y = y_pred - y_pred_prev;
@@ -312,21 +336,26 @@ void runController()
         float alpha_actual_dot_raw = delta_y / DT;
         float alpha_actual_dot = filterAlpha_actual_dot.update(alpha_actual_dot_raw);
 
-        float e = y_pred - alpha_ref, de = alpha_actual_dot - dot_alpha_ref;
-        float de_raw = alpha_actual_dot_raw - dot_alpha_ref;
+        // --- Cập nhật sai số dạng e = ref - y ---
+        float e = alpha_ref - y_pred;
+        float de = dot_alpha_ref - alpha_actual_dot;
+        float de_raw = dot_alpha_ref - alpha_actual_dot_raw;
+
         e = constrain(e, -40.0f, 40.0f);
         g_e_int = constrain(g_e_int + e * DT, -1.0f, 1.0f);
 
         float s = Kp * e + Ki * g_e_int + Kd * de;
 
         float safe_tau1 = (fabsf(tau1) < 1e-4f) ? 1e-4f : tau1;
-        float a1 = 1.0f / safe_tau1, a2 = 0.0f, b = (-K) / safe_tau1;
+
+        // Cấu trúc lại bộ điều khiển: s_dot = F(x) + G(x)*u
+        float F = Kp * de + Ki * e + Kd * (ddot_alpha_ref + (1.0f / safe_tau1) * alpha_actual_dot);
+        float G = (Kd * K) / safe_tau1;
 
         float u_eq = 0.0f;
-        float safe_Kd = (fabsf(Kd) < 1e-4f) ? ((Kd >= 0.0f) ? 1e-4f : -1e-4f) : Kd;
-        if (fabsf(b) > 1e-6f)
+        if (fabsf(G) > 1e-6f)
         {
-            u_eq = (1.0f / b) * (a1 * alpha_actual_dot + a2 * y_pred + ddot_alpha_ref - (Kp / safe_Kd) * de - (Ki / safe_Kd) * e);
+            u_eq = -F / G;
         }
         u_eq = constrain(u_eq, -1.0f, 1.0f);
 
@@ -335,10 +364,9 @@ void runController()
         u_sw_int = constrain(u_sw_int - K2 * sign_s * DT, -3.0f, 3.0f);
 
         float u_sw = 0.0f;
-        float b_Kd = b * safe_Kd;
-        if (fabsf(b_Kd) > 1e-6f)
+        if (fabsf(G) > 1e-6f)
         {
-            u_sw = (1.0f / b_Kd) * (-K1 * sqrtf(fabsf(s)) * sign_s + u_sw_int);
+            u_sw = (1.0f / G) * (-K1 * sqrtf(fabsf(s)) * sign_s + u_sw_int);
         }
         u_sw = constrain(u_sw, -1.0f, 1.0f);
 
@@ -362,9 +390,8 @@ void runController()
         float u_out_hardware = u_normalized;
         u_out_hardware = constrain(u_out_hardware, -PWM_MAX_ABS, PWM_MAX_ABS);
 
-
         driveActuator(u_out_hardware);
-        u_prev = u_normalized;
+        u_prev = u_out_hardware;
 
         if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
         {
@@ -403,12 +430,12 @@ void runController()
         }
 
         float alpha_ref = sp_raw;
-        float e = liftingangle - alpha_ref;
+        // float e = alpha_ref - liftingangle;
 
         if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
         {
             g_liftingangle = liftingangle;
-            g_e = e;
+            g_e = 0.0f;
             g_de = 0.0f;
             g_de_raw = 0.0f;
             g_s = 0.0f;
