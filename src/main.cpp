@@ -146,8 +146,9 @@ void readSerial2Command()
                         // [0] mode, [1] depth_target
                         g_mode         = (int)roundf(cmd->values[0]);
                         g_depth_target = cmd->values[1];
-                        // Chế độ 4 (u_direct) luôn chạy tự động
-                        g_run_state = (g_mode == 4) ? true : (g_mode == 0);
+                        // Mode 0 (Auto), 2 (Home), 3 (Direct PWM) → chạy tự động
+                        // Mode 1 (Manual) → motor dừng, chỉ preview setpoint
+                        g_run_state = (g_mode == 0 || g_mode == 2 || g_mode == 3);
                         xSemaphoreGive(g_mutex);
                     }
                 }

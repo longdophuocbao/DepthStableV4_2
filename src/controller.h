@@ -24,8 +24,6 @@ extern volatile float g_K;
 extern volatile float g_tau1;
 extern volatile float g_L;
 extern volatile float g_alpha_manual;
-extern volatile float g_sp_amp;
-extern volatile float g_sp_freq;
 extern volatile float g_u_direct;
 extern volatile bool  g_model_dirty;
 

@@ -79,13 +79,12 @@ Tần số gửi: tuỳ bảng. Chứa **2 giá trị `float`**:
 
 ### Bảng Chế Độ Điều Khiển (mode)
 
-| Giá trị `mode` | Ý nghĩa | `run_state` |
-| :---: | :--- | :---: |
-| `0` | **Auto** — Điều khiển tự động theo `depth_target` | `true` |
-| `1` | **Manual** — Giữ góc `alpha_manual` cố định | `false` |
-| `2` | **Square Wave** — Xung vuông quanh `alpha_manual` | `false` |
-| `3` | **Sine Wave** — Dao động sin quanh `alpha_manual` | `false` |
-| `4` | **Direct PWM** — Truyền tín hiệu PWM trực tiếp | `true` |
+| Giá trị `mode` | Tên | Ý nghĩa | `run_state` |
+| :---: | :--- | :--- | :---: |
+| `0` | **Auto** | Điều khiển tự động theo `depth_target` (PID-SMC) | `true` |
+| `1` | **Manual** | Giữ góc `alpha_manual` cố định — motor dừng, preview setpoint | `false` |
+| `2` | **Home** | Giảm lifting về 0 với PWM cố định đến khi chạm **Rev Limit Switch** | `true` |
+| `3` | **Direct PWM** | Truyền tín hiệu `u_direct` trực tiếp lên H-Bridge | `true` |
 
 ---
 
