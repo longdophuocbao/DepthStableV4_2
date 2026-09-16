@@ -33,11 +33,42 @@ Hệ thống thu thập dữ liệu cảm biến chính xác cao (tần số l�
 
 ---
 
+## ⚙️ Chế Độ Truyền Nhận Dữ Liệu (Communication Mode)
+
+Firmware hỗ trợ **2 chế độ truyền nhận** loại trừ nhau, được chọn bằng cách bật/tắt `#define` trong file [`src/config.h`](src/config.h):
+
+| Macro | Trạng thái mặc định | Mô tả |
+| :--- | :--- | :--- |
+| `USE_WEB_DASHBOARD` | **Tắt** (comment) | Giao tiếp qua **UART0 (USB)** với Web Dashboard trên PC |
+| `USE_SERIAL2_PANEL` | **Bật** | Giao tiếp qua **UART2** với bảng điều khiển vật lý **GateWifiButton_2** |
+
+> **Lưu ý**: Chỉ được bật **một** trong hai option tại một thời điểm. Mở [`src/config.h`](src/config.h) và chỉnh sửa dòng `#define` tương ứng để chuyển chế độ, sau đó **Build & Upload** lại firmware.
+
+### 1. Chế độ `USE_WEB_DASHBOARD` (Qua USB – PC)
+- Dữ liệu cảm biến gửi qua **Serial0 (USB)** ở tần số **100Hz** theo giao thức nhị phân.
+- PC phản hồi lệnh điều khiển động cơ thủ công (PWM + chiều quay) ngược chiều qua cùng cổng COM.
+- Giao diện người dùng: file [`data/index.html`](data/index.html) mở trực tiếp trên trình duyệt Chrome/Edge bằng **Web Serial API**.
+- Tác vụ FreeRTOS tương ứng: **`SerialCommTask`** chạy trên Core 1.
+
+### 2. Chế độ `USE_SERIAL2_PANEL` (Qua UART2 – Bảng điều khiển)
+- Dữ liệu telemetry gửi qua **Serial2 (UART2)** ở tần số **20Hz** tới bảng điều khiển vật lý **GateWifiButton_2**.
+- Bảng điều khiển gửi lại gói lệnh điều khiển toàn bộ tham số bộ điều khiển PID-SMC (chế độ, setpoint, hệ số Kp/Ki/Kd, mô hình…) ở tần số **100Hz**.
+- Chân UART2 sử dụng:
+
+  | Chân ESP32 | Chức năng |
+  | :--- | :--- |
+  | **GPIO 16** | RXD2 (nhận lệnh từ bảng) |
+  | **GPIO 17** | TXD2 (gửi telemetry tới bảng) |
+
+- Tác vụ FreeRTOS tương ứng: **`Serial2CommTask`** chạy trên Core 1.
+
+---
+
 ## 🧠 Kiến Trúc Đa Nhân Song Song (Dual-Core Multitasking)
 
 Để đảm bảo tần số lấy mẫu 100Hz chính xác tuyệt đối và không bị trễ bởi các tác vụ truyền thông, chương trình sử dụng hệ điều hành thời gian thực **FreeRTOS** để chia việc chạy song song trên 2 nhân của ESP32:
 - **Core 0 (Sensor Read Task)**: Chuyên trách việc giao tiếp SPI để đọc dữ liệu thô từ chip ADC 24-bit ADS1220 (chạy ở mức ưu tiên cao hơn, định kỳ mỗi 10ms).
-- **Core 1 (Serial Comm Task)**: Đảm nhận việc gửi gói tin cảm biến lên PC qua UART, đồng thời đọc và thực thi lệnh điều tốc động cơ nhận được từ Web Dashboard (chạy định kỳ mỗi 10ms).
+- **Core 1 (SerialCommTask / Serial2CommTask)**: Đảm nhận việc truyền nhận dữ liệu theo chế độ đã chọn — gửi gói tin cảm biến lên PC (Web Dashboard) **hoặc** giao tiếp toàn bộ tham số điều khiển với bảng GateWifiButton_2 (chạy định kỳ mỗi 10ms).
 - **Thread-Safety**: Dữ liệu cảm biến truyền giữa 2 Core thông qua một cấu trúc gói tin dùng chung được bảo vệ bằng cơ chế **Mutex Semaphore (`packetMutex`)** giúp triệt tiêu hoàn toàn khả năng xung đột bộ nhớ.
 
 ---
@@ -71,24 +102,28 @@ Tất cả 4 kênh ADC đều được cấu hình ở chế độ đọc **Sing
 
 ## 🔌 Giao Thức Truyền Nhận (Serial Binary Protocol)
 
-Để tăng tốc độ truyền nhận lên **100Hz** và tối ưu băng thông đường truyền, hệ thống sử dụng giao thức truyền nhận dạng nhị phân (Binary) thay thế cho JSON.
+Để tăng tốc độ truyền nhận và tối ưu băng thông đường truyền, hệ thống sử dụng giao thức truyền nhận dạng **nhị phân (Binary)** thay thế cho JSON. Cấu trúc giao thức phụ thuộc vào chế độ đã chọn.
 
-### 1. Chiều gửi từ ESP32 lên PC (Dữ liệu Cảm biến - 20 Bytes)
-Tần số gửi: **100Hz** (mỗi 10ms). Cấu trúc của một gói tin bao gồm:
+---
+
+### Chế độ `USE_WEB_DASHBOARD` (UART0 – USB)
+
+#### 1. ESP32 → PC (Dữ liệu Cảm biến – 20 Bytes)
+Tần số gửi: **100Hz** (mỗi 10ms). Header: `0x55 0x55`.
 
 | Vị trí Byte | Kiểu dữ liệu | Tên trường | Ý nghĩa | Giá trị |
 | :--- | :--- | :--- | :--- | :--- |
-| `0` | `uint8_t` | Header 1 | Nhận diện bắt đầu gói | `0x55` (Start Marker cảm biến) |
-| `1` | `uint8_t` | Header 2 | Nhận diện bắt đầu gói | `0x55` (Start Marker cảm biến) |
+| `0` | `uint8_t` | Header 1 | Nhận diện bắt đầu gói | `0x55` |
+| `1` | `uint8_t` | Header 2 | Nhận diện bắt đầu gói | `0x55` |
 | `2 - 5` | `int32_t` | ch0 | Giá trị raw ADC Kênh 0 | 0 đến 8,388,607 (24-bit) |
 | `6 - 9` | `int32_t` | ch1 | Giá trị raw ADC Kênh 1 | 0 đến 8,388,607 (24-bit) |
 | `10 - 13` | `int32_t` | ch2 | Giá trị raw ADC Kênh 2 | 0 đến 8,388,607 (24-bit) |
 | `14 - 17` | `int32_t` | ch3 | Giá trị raw ADC Kênh 3 | 0 đến 8,388,607 (24-bit) |
 | `18` | `uint8_t` | limitStatus | Trạng thái công tắc giới hạn | Bit 0: Fwd, Bit 1: Rev |
-| `19` | `uint8_t` | checksum | Tổng kiểm tra gói tin | `SUM(Byte 0 -> Byte 18) & 0xFF` |
+| `19` | `uint8_t` | checksum | Tổng kiểm tra gói tin | `SUM(Byte 0 → Byte 18) & 0xFF` |
 
-### 2. Chiều gửi từ PC xuống ESP32 (Lệnh điều khiển Động cơ - 4 Bytes)
-Gửi đi khi người dùng thay đổi giá trị thanh trượt hoặc chiều quay (Throttled tối đa ở tần số 20Hz để tránh nghẽn luồng UART).
+#### 2. PC → ESP32 (Lệnh điều khiển Động cơ thủ công – 4 Bytes)
+Gửi đi khi người dùng thay đổi giá trị thanh trượt hoặc chiều quay (Throttled tối đa 20Hz).
 
 | Vị trí Byte | Kiểu dữ liệu | Giá trị | Ý nghĩa |
 | :--- | :--- | :--- | :--- |
@@ -96,6 +131,62 @@ Gửi đi khi người dùng thay đổi giá trị thanh trượt hoặc chiề
 | `1` | `uint8_t` | `0` đến `255` | Giá trị tốc độ PWM cần thiết lập |
 | `2` | `uint8_t` | `0` hoặc `1` | Chiều quay động cơ (1 = Tiến, 0 = Lùi) |
 | `3` | `uint8_t` | `0xA5` | Ký tự kết thúc lệnh (End Marker) |
+
+---
+
+### Chế độ `USE_SERIAL2_PANEL` (UART2 – Bảng GateWifiButton_2)
+
+Header chung cho cả 2 chiều: `0xAA 0x55`. Checksum: **XOR** toàn bộ mảng `values`.
+
+#### 1. ESP32 → Bảng điều khiển (`SerialTelemetry` – 155 Bytes)
+Tần số gửi: **20Hz** (mỗi 50ms). Chứa 38 giá trị `float` (4 bytes mỗi giá trị).
+
+| Index `values[]` | Tên biến | Ý nghĩa |
+| :--- | :--- | :--- |
+| `[0]` | `millis()/1000` | Thời gian hệ thống (giây) |
+| `[1]` | `g_y_pred` | Đầu ra dự đoán của mô hình (Smith Predictor) |
+| `[2]` | `g_estimate_depth` | Độ sâu cày ước tính |
+| `[3]` | `g_mode` | Chế độ điều khiển hiện tại |
+| `[4]` | `raw_ch0` | Giá trị raw ADC kênh 0 (Lifting) |
+| `[5]` | `g_liftingangle` | Góc tay nâng đã lọc (°) |
+| `[6]` | `raw_ch1` | Giá trị raw ADC kênh 1 (Tailboard) |
+| `[7]` | `g_tailboardangle` | Vị trí tấm chắn bùn đã lọc (%) |
+| `[8]` | `g_dot_alpha_actual_raw` | Vận tốc góc thực tế thô |
+| `[9]` | `g_depth_target` | Độ sâu mục tiêu |
+| `[10]` | `g_setpoint` | Góc setpoint của bộ điều khiển |
+| `[11]` | `g_dot_alpha_ref` | Vận tốc góc tham chiếu |
+| `[12]` | `g_ddot_alpha_ref` | Gia tốc góc tham chiếu |
+| `[13]` | `g_alpha_manual` | Góc thủ công |
+| `[14]` | `g_omega_ref` | Tần số bộ lọc quỹ đạo tham chiếu |
+| `[15]` | `g_e` | Sai số điều khiển |
+| `[16]` | `g_de` | Đạo hàm sai số |
+| `[17]` | `g_s` | Mặt trượt SMC |
+| `[18]` | `g_u / 255` | Tín hiệu điều khiển tổng (chuẩn hóa) |
+| `[19]` | `g_u_eq / 255` | Thành phần tương đương (chuẩn hóa) |
+| `[20]` | `g_u_sw / 255` | Thành phần chuyển mạch (chuẩn hóa) |
+| `[21]` | `g_u_sw_i / 255` | Thành phần tích phân chuyển mạch (chuẩn hóa) |
+| `[22-26]` | `Kp, Ki, Kd, K1, K2` | Tham số bộ điều khiển PID-SMC |
+| `[27-29]` | `K, tau1, L×1000` | Tham số mô hình quán tính trễ |
+| `[30-31]` | `fc_lifting, fc_tailboard` | Tần số cắt bộ lọc cảm biến (Hz) |
+| `[32-33]` | `offsetCh0, offsetCh1` | Offset hiệu chỉnh điểm 0 |
+| `[34-37]` | `e_int, fc_de, sp_amp, sp_freq` | Tích phân lỗi, bộ lọc đạo hàm, biên độ/tần số xung |
+
+#### 2. Bảng điều khiển → ESP32 (`SerialCommand` – 79 Bytes)
+Tần số gửi: **100Hz** (mỗi 10ms). Chứa 19 giá trị `float`. Checksum: XOR.
+
+| Index `values[]` | Ý nghĩa |
+| :--- | :--- |
+| `[0]` | Trạng thái chạy (run state: > 0.5 = bật) |
+| `[1]` | Chế độ điều khiển (mode) |
+| `[2]` | Độ sâu mục tiêu (depth target) |
+| `[3]` | Góc thủ công (alpha manual) |
+| `[4]` | Biên độ xung (sp_amp) |
+| `[5]` | Tần số xung (sp_freq) |
+| `[6-10]` | Kp, Ki, Kd, K1, K2 |
+| `[11-13]` | K, tau1, L (ms) của mô hình |
+| `[14-16]` | fc_lifting, fc_tailboard, fc_de (Hz) |
+| `[17]` | omega_ref (tần số quỹ đạo tham chiếu) |
+| `[18]` | u_direct chuẩn hóa [-1, 1] |
 
 ---
 
