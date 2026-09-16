@@ -15,17 +15,8 @@
 // Khởi tạo đối tượng ADS1220
 Protocentral_ADS1220 ads1220;
 
-// Các biến toàn cục dùng chung cho Sensor & Serial tasks
-SensorPacket latestPacket;
-SemaphoreHandle_t packetMutex = NULL;
-volatile bool triggerParamsSend = false; // Cờ yêu cầu gửi thông số cấu hình ngay lập tức
-
 volatile bool limitFwdActive = false;
 volatile bool limitRevActive = false;
-
-volatile uint8_t currentSpeed = 0;
-volatile uint8_t currentDir = 1;
-volatile bool motorEnabledState = false;
 
 // Các biến toàn cục dùng cho ngắt đo vận tốc động cơ
 volatile uint32_t lastPulseTime = 0;
@@ -55,145 +46,6 @@ void IRAM_ATTR isrLimitRev()
     limitRevActive = (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
 }
 
-#ifdef USE_WEB_DASHBOARD
-// Hàm đọc lệnh điều khiển động cơ từ cổng Serial (PC gửi xuống)
-void readSerialCommand()
-{
-    while (Serial.available() > 0)
-    {
-        if (Serial.peek() == 0x5A)
-        {
-            if (Serial.available() >= 4)
-            {
-                Serial.read(); // Đọc bỏ byte start 0x5A
-                uint8_t speed = Serial.read();
-                uint8_t dir = Serial.read();
-                uint8_t endMarker = Serial.read();
-
-                if (endMarker == 0xA5)
-                {
-                    currentSpeed = speed;
-                    currentDir = dir & 0x01;               // Bit 0: Chiều quay
-                    motorEnabledState = (dir & 0x02) != 0; // Bit 1: Trạng thái Enable động cơ
-
-                    // Đọc trạng thái giới hạn hành trình trực tiếp từ chân vật lý để tránh bị kẹt khóa
-                    bool fwdLimit = (digitalRead(LIMIT_SWITCH_FWD_PIN) == HIGH);
-                    bool revLimit = (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
-                    limitFwdActive = fwdLimit;
-                    limitRevActive = revLimit;
-
-                    // Chỉ cho phép điều khiển thủ công từ Serial nếu Bộ điều khiển không hoạt động
-                    if (!g_run_state)
-                    {
-                        if ((currentDir == 1 && fwdLimit) || (currentDir == 0 && revLimit))
-                        {
-                            driveActuator(0.0f);
-                        }
-                        else
-                        {
-                            float pwm_val = 0.0f;
-                            if (motorEnabledState && currentSpeed > 0)
-                            {
-                                pwm_val = (float)currentSpeed / 255.0f * PWM_MAX_ABS;
-                                if (currentDir == 0) // Reverse/Lùi
-                                {
-                                    pwm_val = -pwm_val;
-                                }
-                            }
-                            driveActuator(pwm_val);
-                        }
-                    }
-                }
-            }
-            else
-            {
-                break; // Chờ nhận đủ 4 bytes
-            }
-        }
-        else if (Serial.peek() == 0x5B)
-        {
-            // Nhận gói tin cấu hình bộ điều khiển (89 bytes)
-            if (Serial.available() >= 89)
-            {
-                Serial.read(); // Bỏ đầu 0x5B
-                ControllerConfigPacket cfg;
-                Serial.readBytes((char *)&cfg, sizeof(ControllerConfigPacket));
-                uint8_t checksum = Serial.read();
-                uint8_t endMarker = Serial.read();
-
-                // Tính checksum kiểm định
-                uint8_t sum = 0x5B;
-                uint8_t *ptr = (uint8_t *)&cfg;
-                for (size_t i = 0; i < sizeof(ControllerConfigPacket); i++)
-                {
-                    sum += ptr[i];
-                }
-
-                if (checksum == (sum & 0xFF) && endMarker == 0xA5)
-                {
-                    if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
-                    {
-                        g_depth_target = cfg.depth_target;
-                        g_Kp = cfg.Kp;
-                        g_Ki = cfg.Ki;
-                        g_Kd = cfg.Kd;
-                        g_K1 = cfg.K1;
-                        g_K2 = cfg.K2;
-                        // g_K = cfg.K;
-                        // g_tau1 = cfg.tau1;
-                        // g_L = cfg.L;
-                        float new_K = cfg.K;
-                        float new_tau1 = cfg.tau1;
-                        float new_L = cfg.L;
-                        g_alpha_manual = cfg.alpha_manual;
-                        g_sp_amp = cfg.sp_amp;
-                        g_sp_freq = cfg.sp_freq;
-                        g_u_direct = cfg.u_direct;
-                        g_offsetCh0 = cfg.offsetCh0;
-                        g_offsetCh1 = cfg.offsetCh1;
-                        g_userOffsetCh0 = cfg.userOffsetCh0;
-                        g_userOffsetCh1 = cfg.userOffsetCh1;
-                        g_fc_lifting = cfg.fc_lift;
-                        g_fc_tailboard = cfg.fc_tail;
-                        g_fc_de = cfg.fc_de;
-                        g_omega_ref = cfg.fc_ref;
-                        g_mode = cfg.mode;
-                        g_run_state = (g_mode == 4) ? true : (cfg.run_state != 0);
-
-                        // Cập nhật lại các tham số tần số cắt bộ lọc động
-                        filterLifting.reinit(g_fc_lifting, 100.0f);
-                        filterTailboard.reinit(g_fc_tailboard, 100.0f);
-                        filterAlpha_actual_dot.reinit(g_fc_de, 100.0f);
-                        refFilter.reinit(g_omega_ref, 1.0f);
-
-                        // g_model_dirty = true;
-                        // Chỉ đánh dấu dirty nếu thông số mô hình thực sự thay đổi
-                        if (new_K != g_K || new_tau1 != g_tau1 || new_L != g_L)
-                        {
-                            g_K = new_K;
-                            g_tau1 = new_tau1;
-                            g_L = new_L;
-                            g_model_dirty = true;
-                        }
-                        xSemaphoreGive(g_mutex);
-                        triggerParamsSend = true; // Yêu cầu gửi lại gói xác nhận tức thời
-                    }
-                }
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        else
-        {
-            Serial.read(); // Byte rác
-        }
-    }
-}
-#endif
-
 // ==================== TÁC VỤ DÀNH CHO CORE 0 (ĐỌC CẢM BIẾN & CHẠY BỘ ĐIỀU KHIỂN) ====================
 void sensorReadTask(void *pvParameters)
 {
@@ -202,76 +54,15 @@ void sensorReadTask(void *pvParameters)
 
     for (;;)
     {
-        // Đọc tuần tự các kênh từ ADS1220 ở chế độ Single-Ended (bỏ kênh 3 vì đã dùng ngắt đọc tốc độ)
+        // Đọc tuần tự các kênh từ ADS1220 ở chế độ Single-Ended
         int32_t raw_ch0 = ads1220.Read_SingleShot_SingleEnded_WaitForData(MUX_SE_CH0);
         int32_t raw_ch1 = ads1220.Read_SingleShot_SingleEnded_WaitForData(MUX_SE_CH1);
-        int32_t raw_ch2 = ads1220.Read_SingleShot_SingleEnded_WaitForData(MUX_SE_CH2);
-
-        // Tính toán tốc độ (RPM) từ ngắt ngoài đo tần số (3 xung / vòng quay điện)
-        float rpm = 0.0f;
-        uint32_t now_micros = micros();
-        if (lastPulseTime != 0)
-        {
-            uint32_t time_since_last = now_micros - lastPulseTime;
-            if (time_since_last > 500000) // Không có xung trong 500ms => Coi như dừng hẳn
-            {
-                rpm = 0.0f;
-            }
-            else
-            {
-                uint32_t interval = pulseInterval;
-                // Nếu thời gian trôi qua từ xung cuối lớn hơn chu kỳ ghi nhận cuối,
-                // ta dùng thời gian này để tính tốc độ giảm dần theo thời gian trôi qua.
-                if (time_since_last > interval)
-                {
-                    interval = time_since_last;
-                }
-
-                if (interval > 0)
-                {
-                    // RPM = (Tần số * 60) / 3 = (1,000,000 / interval * 60) / 3 = 20,000,000 / interval
-                    rpm = 20000000.0f / (float)interval;
-                }
-            }
-        }
-
-        // Lọc thông thấp bậc 1 (EMA) cho RPM để triệt tiêu các xung nhảy tức thời
-        static float rpm_filtered = 0.0f;
-        float alpha = 0.08f; // Hệ số lọc (càng nhỏ càng mịn, 0.08 nghĩa là phản hồi 95% sau 30 chu kỳ = 300ms)
-        if (rpm == 0.0f)
-        {
-            rpm_filtered = 0.0f; // Về 0 ngay lập tức khi dừng hẳn
-        }
-        else
-        {
-            rpm_filtered = alpha * rpm + (1.0f - alpha) * rpm_filtered;
-        }
-
-        if (rpm_filtered < 0.0f)
-            rpm_filtered = 0.0f;
-        if (rpm_filtered > SENSOR_LIMIT_CH3)
-            rpm_filtered = SENSOR_LIMIT_CH3;
-
-        // Quy đổi ngược lại sang giá trị raw 24-bit tương tự ADC để đảm bảo tương thích với Web Dashboard
-        int32_t raw_ch3 = (int32_t)((rpm_filtered / SENSOR_LIMIT_CH3) * 8388607.0f);
 
         // Giới hạn giá trị ADC [0, 8388607]
-        if (raw_ch0 < 0)
-            raw_ch0 = 0;
-        if (raw_ch0 > 8388607)
-            raw_ch0 = 8388607;
-        if (raw_ch1 < 0)
-            raw_ch1 = 0;
-        if (raw_ch1 > 8388607)
-            raw_ch1 = 8388607;
-        if (raw_ch2 < 0)
-            raw_ch2 = 0;
-        if (raw_ch2 > 8388607)
-            raw_ch2 = 8388607;
-        if (raw_ch3 < 0)
-            raw_ch3 = 0;
-        if (raw_ch3 > 8388607)
-            raw_ch3 = 8388607;
+        if (raw_ch0 < 0) raw_ch0 = 0;
+        if (raw_ch0 > 8388607) raw_ch0 = 8388607;
+        if (raw_ch1 < 0) raw_ch1 = 0;
+        if (raw_ch1 > 8388607) raw_ch1 = 8388607;
 
         // Đảo chiều cảm biến nếu cấu hình
 #if REVERSE_CH0
@@ -280,47 +71,19 @@ void sensorReadTask(void *pvParameters)
 #if REVERSE_CH1
         raw_ch1 = 8388607 - raw_ch1;
 #endif
-#if REVERSE_CH2
-        raw_ch2 = 8388607 - raw_ch2;
-#endif
-#if REVERSE_CH3
-        raw_ch3 = 8388607 - raw_ch3;
-#endif
 
-        // Đóng gói dữ liệu tạm
-        SensorPacket tempPacket;
-        tempPacket.ch0 = raw_ch0;
-        tempPacket.ch1 = raw_ch1;
-        tempPacket.ch2 = raw_ch2;
-        tempPacket.ch3 = raw_ch3;
-        tempPacket.limitStatus = (limitFwdActive ? 0x01 : 0x00) | (limitRevActive ? 0x02 : 0x00);
-        tempPacket.checksum = calculateChecksum(tempPacket);
-
-        // Cập nhật an toàn vào biến dùng chung
-        if (packetMutex != NULL && xSemaphoreTake(packetMutex, portMAX_DELAY) == pdTRUE)
-        {
-            latestPacket = tempPacket;
-            xSemaphoreGive(packetMutex);
-        }
-
-        // Áp dụng offset hiệu chuẩn từ giao diện trước khi lọc
+        // Áp dụng offset hiệu chuẩn
         float ch0_calibrated = (((float)(raw_ch0 - g_offsetCh0) / 8388607.0f) * SENSOR_LIMIT_CH0) + g_userOffsetCh0;
         float ch1_calibrated = (((float)(raw_ch1 - g_offsetCh1) / 8388607.0f) * SENSOR_LIMIT_CH1) + g_userOffsetCh1;
 
-        // Serial.printf("Lifting angle: %.2f \n",ch0_calibrated );
-        // Serial.printf("Tailboard angle: %.2f \n",ch1_calibrated );
-        if (ch0_calibrated < 0.0f)
-            ch0_calibrated = 0.0f;
-        if (ch0_calibrated > SENSOR_LIMIT_CH0)
-            ch0_calibrated = SENSOR_LIMIT_CH0;
-        if (ch1_calibrated < 0.0f)
-            ch1_calibrated = 0.0f;
-        if (ch1_calibrated > SENSOR_LIMIT_CH1)
-            ch1_calibrated = SENSOR_LIMIT_CH1;
+        if (ch0_calibrated < 0.0f) ch0_calibrated = 0.0f;
+        if (ch0_calibrated > SENSOR_LIMIT_CH0) ch0_calibrated = SENSOR_LIMIT_CH0;
+        if (ch1_calibrated < 0.0f) ch1_calibrated = 0.0f;
+        if (ch1_calibrated > SENSOR_LIMIT_CH1) ch1_calibrated = SENSOR_LIMIT_CH1;
 
         // Cập nhật bộ lọc tín hiệu cảm biến cho bộ điều khiển
         g_lifting_filtered = filterLifting.update(ch0_calibrated);
-        g_tail_filtered = filterTailboard.update(ch1_calibrated);
+        g_tail_filtered    = filterTailboard.update(ch1_calibrated);
 
         // Chạy vòng quét tính toán điều khiển ở Core 0 (tần số 100Hz)
         runController();
@@ -330,143 +93,13 @@ void sensorReadTask(void *pvParameters)
     }
 }
 
-#ifdef USE_WEB_DASHBOARD
-// ==================== TÁC VỤ DÀNH CHO CORE 1 (GIAO TIẾP SERIAL) ====================
-void serialCommTask(void *pvParameters)
-{
-    TickType_t xLastWakeTime = xTaskGetTickCount();
-    const TickType_t xFrequency = pdMS_TO_TICKS(10); // Chu kỳ 10ms (100Hz)
-
-    for (;;)
-    {
-        // 1. Đọc và phản hồi lệnh điều khiển từ PC
-        readSerialCommand();
-
-        // 2. Liên tục kiểm tra công tắc giới hạn hành trình trực tiếp từ chân vật lý để tránh bị kẹt khóa
-        bool fwdLimit = (digitalRead(LIMIT_SWITCH_FWD_PIN) == HIGH);
-        bool revLimit = (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
-        limitFwdActive = fwdLimit;
-        limitRevActive = revLimit;
-
-        // Kiểm tra trạng thái chạy thực tế của động cơ để ngắt bảo vệ
-        if (g_u > 0.0f && fwdLimit)
-        {
-            driveActuator(0.0f);
-        }
-        else if (g_u < 0.0f && revLimit)
-        {
-            driveActuator(0.0f);
-        }
-
-        // 3. Lấy bản sao dữ liệu cảm biến mới nhất
-        SensorPacket txPacket;
-        bool hasData = false;
-
-        if (packetMutex != NULL && xSemaphoreTake(packetMutex, pdMS_TO_TICKS(5)) == pdTRUE)
-        {
-            txPacket = latestPacket;
-            hasData = true;
-            xSemaphoreGive(packetMutex);
-        }
-
-        // 4. Truyền dữ liệu cảm biến lên PC qua Serial
-        if (hasData)
-        {
-            // Trạng thái bình thường: gửi gói SensorPacket 20 bytes
-            Serial.write((uint8_t *)&txPacket, sizeof(SensorPacket));
-        }
-
-        // 5. Truyền dữ liệu telemetry của bộ điều khiển
-        ControllerTelemetryPacket telPacket;
-        bool hasTelData = false;
-        if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
-        {
-            telPacket.setpoint = g_setpoint;
-            telPacket.liftingangle = g_liftingangle;
-            telPacket.y_pred = g_y_pred;
-            telPacket.e = g_e;
-            telPacket.de = g_de;
-            telPacket.de_raw = g_de_raw;
-            telPacket.s = g_s;
-            telPacket.u = g_u;
-            telPacket.u_eq = g_u_eq;
-            telPacket.u_sw = g_u_sw;
-            telPacket.u_sw_i = g_u_sw_i;
-            telPacket.estimate_depth = g_estimate_depth;
-            telPacket.tailangle = g_tailboardangle;
-            telPacket.sp_raw = g_sp_raw_val;
-            telPacket.limitStatus = (limitFwdActive ? 0x01 : 0x00) | (limitRevActive ? 0x02 : 0x00);
-            telPacket.checksum = calculateChecksumTelemetry(telPacket);
-            hasTelData = true;
-            xSemaphoreGive(g_mutex);
-        }
-
-        if (hasTelData)
-        {
-            Serial.write((uint8_t *)&telPacket, sizeof(ControllerTelemetryPacket));
-        }
-
-        // 6. Gửi thông số cấu hình định kỳ (1Hz) hoặc tức thời khi có thay đổi
-        static uint16_t configSendCounter = 0;
-        configSendCounter++;
-        if (configSendCounter >= 100 || triggerParamsSend)
-        {
-            configSendCounter = 0;
-            triggerParamsSend = false;
-            ControllerParamsPacket paramPacket;
-            bool hasParamData = false;
-
-            if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
-            {
-                paramPacket.depth_target = g_depth_target;
-                paramPacket.Kp = g_Kp;
-                paramPacket.Ki = g_Ki;
-                paramPacket.Kd = g_Kd;
-                paramPacket.K1 = g_K1;
-                paramPacket.K2 = g_K2;
-                paramPacket.K = g_K;
-                paramPacket.tau1 = g_tau1;
-                paramPacket.L = g_L;
-                paramPacket.alpha_manual = g_alpha_manual;
-                paramPacket.sp_amp = g_sp_amp;
-                paramPacket.sp_freq = g_sp_freq;
-                paramPacket.u_direct = g_u_direct;
-                paramPacket.offsetCh0 = g_offsetCh0;
-                paramPacket.offsetCh1 = g_offsetCh1;
-                paramPacket.userOffsetCh0 = g_userOffsetCh0;
-                paramPacket.userOffsetCh1 = g_userOffsetCh1;
-                paramPacket.fc_lift = g_fc_lifting;
-                paramPacket.fc_tail = g_fc_tailboard;
-                paramPacket.fc_de = g_fc_de;
-                paramPacket.fc_ref = g_omega_ref;
-                paramPacket.mode = (uint8_t)g_mode;
-                paramPacket.run_state = g_run_state ? 1 : 0;
-                paramPacket.checksum = calculateChecksumParams(paramPacket);
-                hasParamData = true;
-                xSemaphoreGive(g_mutex);
-            }
-
-            if (hasParamData)
-            {
-                Serial.write((uint8_t *)&paramPacket, sizeof(ControllerParamsPacket));
-            }
-        }
-
-        // Đợi đến chu kỳ tiếp theo
-        vTaskDelayUntil(&xLastWakeTime, xFrequency);
-    }
-}
-#endif
-
 #ifdef USE_SERIAL2_PANEL
+
+// Đọc lệnh từ bảng điều khiển qua Serial2
+// Gói tin nhận: [0xAA][0x55][mode (float)][depth_target (float)][checksum XOR]
 void readSerial2Command()
 {
-    enum RxState
-    {
-        WAIT_HEAD1,
-        WAIT_HEAD2,
-        READ_PAYLOAD
-    };
+    enum RxState { WAIT_HEAD1, WAIT_HEAD2, READ_PAYLOAD };
     static RxState rxState = WAIT_HEAD1;
     static uint8_t rxBuffer[sizeof(SerialCommand)];
     static int rxIndex = 0;
@@ -510,46 +143,12 @@ void readSerial2Command()
                 {
                     if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
                     {
-                        g_mode = (int)roundf(cmd->values[1]);
-                        g_run_state = (g_mode == 4) ? true : (cmd->values[0] > 0.5f);
-                        g_depth_target = cmd->values[2];
-                        g_alpha_manual = cmd->values[3];
-                        g_sp_amp = cmd->values[4];
-                        g_sp_freq = cmd->values[5];
-                        g_Kp = cmd->values[6];
-                        g_Ki = cmd->values[7];
-                        g_Kd = cmd->values[8];
-                        g_K1 = cmd->values[9];
-                        g_K2 = cmd->values[10];
-                        // g_K = cmd->values[11];
-                        // g_tau1 = cmd->values[12];
-                        // g_L = cmd->values[13] / 1000.0f; // ms to seconds
-                        float new_K = cmd->values[11];
-                        float new_tau1 = cmd->values[12];
-                        float new_L = cmd->values[13] / 1000.0f; // ms to seconds
-                        g_fc_lifting = cmd->values[14];
-                        g_fc_tailboard = cmd->values[15];
-                        g_fc_de = cmd->values[16];
-                        g_omega_ref = cmd->values[17];
-                        g_u_direct = cmd->values[18] * 255.0f; // Scale normal [-1, 1] to [-255, 255]
-
-                        // Reinitialize filters and model
-                        filterLifting.reinit(g_fc_lifting, 100.0f);
-                        filterTailboard.reinit(g_fc_tailboard, 100.0f);
-                        filterAlpha_actual_dot.reinit(g_fc_de, 100.0f);
-                        refFilter.reinit(g_omega_ref, 1.0f);
-
-                        // g_model_dirty = true;
-                        // Chỉ đánh dấu dirty nếu thông số mô hình thực sự thay đổi
-                        if (new_K != g_K || new_tau1 != g_tau1 || new_L != g_L)
-                        {
-                            g_K = new_K;
-                            g_tau1 = new_tau1;
-                            g_L = new_L;
-                            g_model_dirty = true;
-                        }
+                        // [0] mode, [1] depth_target
+                        g_mode         = (int)roundf(cmd->values[0]);
+                        g_depth_target = cmd->values[1];
+                        // Chế độ 4 (u_direct) luôn chạy tự động
+                        g_run_state = (g_mode == 4) ? true : (g_mode == 0);
                         xSemaphoreGive(g_mutex);
-                        triggerParamsSend = true; // Yêu cầu gửi lại gói xác nhận tức thời lên PC
                     }
                 }
                 rxState = WAIT_HEAD1;
@@ -559,6 +158,7 @@ void readSerial2Command()
     }
 }
 
+// Tác vụ Serial2: nhận lệnh & gửi telemetry tối giản về bảng điều khiển (20Hz)
 void serial2CommTask(void *pvParameters)
 {
     TickType_t xLastWakeTime = xTaskGetTickCount();
@@ -581,67 +181,19 @@ void serial2CommTask(void *pvParameters)
             txTelemetry.head1 = 0xAA;
             txTelemetry.head2 = 0x55;
 
-            bool hasTelData = false;
             if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
             {
-                txTelemetry.values[0] = millis() / 1000.0f;
-                txTelemetry.values[1] = g_y_pred;
-                txTelemetry.values[2] = g_estimate_depth;
-                txTelemetry.values[3] = (float)g_mode;
-
-                float raw_ch0 = 0.0f;
-                float raw_ch1 = 0.0f;
-                if (packetMutex != NULL && xSemaphoreTake(packetMutex, pdMS_TO_TICKS(3)) == pdTRUE)
-                {
-                    raw_ch0 = (float)latestPacket.ch0;
-                    raw_ch1 = (float)latestPacket.ch1;
-                    xSemaphoreGive(packetMutex);
-                }
-
-                txTelemetry.values[4] = raw_ch0;
-                txTelemetry.values[5] = g_liftingangle;
-                txTelemetry.values[6] = raw_ch1;
-                txTelemetry.values[7] = g_tailboardangle;
-                txTelemetry.values[8] = g_dot_alpha_actual_raw;
-                txTelemetry.values[9] = g_depth_target;
-                txTelemetry.values[10] = g_setpoint;
-                txTelemetry.values[11] = g_dot_alpha_ref;
-                txTelemetry.values[12] = g_ddot_alpha_ref;
-                txTelemetry.values[13] = g_alpha_manual;
-                txTelemetry.values[14] = g_omega_ref;
-                txTelemetry.values[15] = g_e;
-                txTelemetry.values[16] = g_de;
-                txTelemetry.values[17] = g_s;
-                txTelemetry.values[18] = g_u / 255.0f; // Scale PWM [-255, 255] to normal [-1, 1]
-                txTelemetry.values[19] = g_u_eq / 255.0f;
-                txTelemetry.values[20] = g_u_sw / 255.0f;
-                txTelemetry.values[21] = g_u_sw_i / 255.0f;
-                txTelemetry.values[22] = g_Kp;
-                txTelemetry.values[23] = g_Ki;
-                txTelemetry.values[24] = g_Kd;
-                txTelemetry.values[25] = g_K1;
-                txTelemetry.values[26] = g_K2;
-                txTelemetry.values[27] = g_K;
-                txTelemetry.values[28] = g_tau1;
-                txTelemetry.values[29] = g_L * 1000.0f; // Convert seconds to ms
-                txTelemetry.values[30] = g_fc_lifting;
-                txTelemetry.values[31] = g_fc_tailboard;
-                txTelemetry.values[32] = g_offsetCh0;
-                txTelemetry.values[33] = g_offsetCh1;
-                txTelemetry.values[34] = g_e_int;
-                txTelemetry.values[35] = g_fc_de;
-                txTelemetry.values[36] = g_sp_amp;
-                txTelemetry.values[37] = g_sp_freq;
-
+                // [0] mode, [1] estimate_depth, [2] lift_filtered, [3] tail_filtered, [4] depth_target
+                txTelemetry.values[0] = (float)g_mode;
+                txTelemetry.values[1] = g_estimate_depth;
+                txTelemetry.values[2] = g_liftingangle;
+                txTelemetry.values[3] = g_tailboardangle;
+                txTelemetry.values[4] = g_depth_target;
                 xSemaphoreGive(g_mutex);
-                hasTelData = true;
             }
 
-            if (hasTelData)
-            {
-                txTelemetry.checksum = calculateChecksumXOR((uint8_t *)txTelemetry.values, sizeof(txTelemetry.values));
-                Serial2.write((uint8_t *)&txTelemetry, sizeof(SerialTelemetry));
-            }
+            txTelemetry.checksum = calculateChecksumXOR((uint8_t *)txTelemetry.values, sizeof(txTelemetry.values));
+            Serial2.write((uint8_t *)&txTelemetry, sizeof(SerialTelemetry));
         }
 
         vTaskDelayUntil(&xLastWakeTime, xFrequency);
@@ -674,16 +226,13 @@ void setupOTA()
         String type;
         if (ArduinoOTA.getCommand() == U_FLASH) {
             type = "sketch";
-        } else { // U_SPIFFS
+        } else {
             type = "filesystem";
         }
         Serial.println("Start updating " + type);
-        
-        // Tắt động cơ để đảm bảo an toàn tuyệt đối khi đang nạp firmware
         driveActuator(0.0f); });
 
-    ArduinoOTA.onEnd([]()
-                     { Serial.println("\nEnd OTA Update."); });
+    ArduinoOTA.onEnd([](){ Serial.println("\nEnd OTA Update."); });
 
     ArduinoOTA.onProgress([](unsigned int progress, unsigned int total)
                           { Serial.printf("Progress: %u%%\r", (progress / (total / 100))); });
@@ -691,11 +240,11 @@ void setupOTA()
     ArduinoOTA.onError([](ota_error_t error)
                        {
         Serial.printf("Error[%u]: ", error);
-        if (error == OTA_AUTH_ERROR) Serial.println("Auth Failed");
-        else if (error == OTA_BEGIN_ERROR) Serial.println("Begin Failed");
+        if      (error == OTA_AUTH_ERROR)    Serial.println("Auth Failed");
+        else if (error == OTA_BEGIN_ERROR)   Serial.println("Begin Failed");
         else if (error == OTA_CONNECT_ERROR) Serial.println("Connect Failed");
         else if (error == OTA_RECEIVE_ERROR) Serial.println("Receive Failed");
-        else if (error == OTA_END_ERROR) Serial.println("End Failed"); });
+        else if (error == OTA_END_ERROR)     Serial.println("End Failed"); });
 
 #ifdef OTA_WIFI_AP_MODE
     ArduinoOTA.begin();
@@ -708,10 +257,12 @@ void setup()
 {
     Serial.begin(115200);
     delay(500);
+
 #ifdef USE_SERIAL2_PANEL
     Serial2.begin(250000, SERIAL_8N1, RXD2_PIN, TXD2_PIN);
     delay(500);
 #endif
+
     Serial.println("\n--- Khởi động hệ thống Tractor (Dual-Core + Limit Safety) ---");
 
 #ifdef USE_OTA
@@ -746,26 +297,25 @@ void setup()
     Serial.println("Cấu hình ADS1220 hoàn tất.");
 
     // Tạo Mutex bảo vệ dữ liệu dùng chung và dữ liệu bộ điều khiển
-    packetMutex = xSemaphoreCreateMutex();
     g_mutex = xSemaphoreCreateMutex();
 
     // Khởi tạo các bộ lọc và mô hình quán tính
     filterLifting.init(g_fc_lifting, 100.0f);
     filterTailboard.init(g_fc_tailboard, 100.0f);
     filterAlpha_actual_dot.init(g_fc_de, 100.0f);
-    refFilter.init(g_omega_ref, 1.0f); // Khởi tạo bộ tạo quỹ đạo mẫu
+    refFilter.init(g_omega_ref, 1.0f);
 
     medianLifting.init(11.0f);
     medianTailboard.init(11.0f);
 
-    g_model_wd.K = -g_K;
+    g_model_wd.K    = -g_K;
     g_model_wd.tau1 = g_tau1;
-    g_model_wd.L = g_L;
+    g_model_wd.L    = g_L;
     g_model_wd.init(DT);
 
-    g_model_nd.K = -g_K;
+    g_model_nd.K    = -g_K;
     g_model_nd.tau1 = g_tau1;
-    g_model_nd.L = 0.0f;
+    g_model_nd.L    = 0.0f;
     g_model_nd.init(DT);
 
     // Khởi tạo các tác vụ FreeRTOS chạy song song trên 2 Core
@@ -777,17 +327,6 @@ void setup()
         2,
         NULL,
         0);
-
-#ifdef USE_WEB_DASHBOARD
-    xTaskCreatePinnedToCore(
-        serialCommTask,
-        "SerialCommTask",
-        4096,
-        NULL,
-        1,
-        NULL,
-        1);
-#endif
 
 #ifdef USE_SERIAL2_PANEL
     xTaskCreatePinnedToCore(

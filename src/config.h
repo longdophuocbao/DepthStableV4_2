@@ -33,9 +33,6 @@
 // Sử dụng GPIO 13 để hỗ trợ điện trở pull-up nội bộ (INPUT_PULLUP) phòng trường hợp ngõ ra driver là Open-Collector.
 #define MOTOR_SPEED_INT_PIN 13
 
-// Cấu hình sử dụng giao tiếp Serial với Web Dashboard (data/index.html)
-//#define USE_WEB_DASHBOARD
-
 // Cấu hình sử dụng cổng Serial2 giao tiếp với bảng điều khiển GateWifiButton_2
 #define USE_SERIAL2_PANEL
 
