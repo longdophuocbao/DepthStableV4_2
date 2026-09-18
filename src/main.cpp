@@ -15,9 +15,6 @@
 // Khởi tạo đối tượng ADS1220
 Protocentral_ADS1220 ads1220;
 
-volatile bool limitFwdActive = false;
-volatile bool limitRevActive = false;
-
 // Các biến toàn cục dùng cho ngắt đo vận tốc động cơ
 volatile uint32_t lastPulseTime = 0;
 volatile uint32_t pulseInterval = 0;
@@ -32,18 +29,6 @@ void IRAM_ATTR isrMotorSpeed()
         pulseInterval = diff;
         lastPulseTime = now;
     }
-}
-
-// ISR cho công tắc hành trình Tiến (Up)
-void IRAM_ATTR isrLimitFwd()
-{
-    limitFwdActive = (digitalRead(LIMIT_SWITCH_FWD_PIN) == HIGH);
-}
-
-// ISR cho công tắc hành trình Lùi (Down)
-void IRAM_ATTR isrLimitRev()
-{
-    limitRevActive = (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
 }
 
 // ==================== TÁC VỤ DÀNH CHO CORE 0 (ĐỌC CẢM BIẾN & CHẠY BỘ ĐIỀU KHIỂN) ====================
@@ -298,9 +283,7 @@ void setup()
     // Khởi tạo động cơ DC 2 chân PWM
     initMotor();
 
-    // Đăng ký ngắt ngoài cho công tắc hành trình và chân đọc tốc độ động cơ
-    attachInterrupt(digitalPinToInterrupt(LIMIT_SWITCH_FWD_PIN), isrLimitFwd, CHANGE);
-    attachInterrupt(digitalPinToInterrupt(LIMIT_SWITCH_REV_PIN), isrLimitRev, CHANGE);
+    // Đăng ký ngắt ngoài cho chân đọc tốc độ động cơ
     attachInterrupt(digitalPinToInterrupt(MOTOR_SPEED_INT_PIN), isrMotorSpeed, RISING);
 
     // Khởi tạo chip ADS1220

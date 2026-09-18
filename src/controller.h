@@ -73,10 +73,6 @@ extern SemaphoreHandle_t g_mutex;
 
 extern const float DT;
 
-// --- Trạng thái giới hạn hành trình ---
-extern volatile bool limitFwdActive;
-extern volatile bool limitRevActive;
-
 // --- Hàm giao diện ---
 float calculate_estimate_depth(float liftingangle, float tailboardangle, float heightsoil);
 float get_alpha_ref(float alpha, float beta_actual, float heightsoil, float depth_target);

@@ -138,8 +138,8 @@ void driveActuator(float pwm_val)
 {
     pwm_val = constrain(pwm_val, -PWM_MAX_ABS, PWM_MAX_ABS);
 
-    bool fwdLimit = limitFwdActive || (digitalRead(LIMIT_SWITCH_FWD_PIN) == HIGH);
-    bool revLimit = limitRevActive || (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
+    bool fwdLimit = (digitalRead(LIMIT_SWITCH_FWD_PIN) == HIGH);
+    bool revLimit = (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
 
     if (pwm_val > 0.0f && fwdLimit)
         pwm_val = 0.0f;
@@ -260,7 +260,7 @@ void runController()
     // ============================================================
     if (mode == 2)
     {
-        bool homeReached = limitRevActive || (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
+        bool homeReached = (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
 
         driveActuator(homeReached ? 0.0f : -HOME_PWM_SPEED);
 

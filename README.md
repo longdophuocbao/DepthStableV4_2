@@ -27,8 +27,8 @@ Hệ thống điều khiển tự động độ sâu cày xới sử dụng boar
 | **ADS1220** | — | **AVDD / VREF** | Nguồn 5V làm điện áp tham chiếu |
 | **H-Bridge** | GPIO 25 | **PWM IN1** | Kênh PWM chiều thuận |
 | **H-Bridge** | GPIO 26 | **PWM IN2** | Kênh PWM chiều nghịch |
-| **Limit Switch** | GPIO 33 | **Fwd Limit** | Ngắt giới hạn hành trình Tiến (Up) |
-| **Limit Switch** | GPIO 32 | **Rev Limit** | Ngắt giới hạn hành trình Lùi (Down) |
+| **Limit Switch** | GPIO 33 | **Fwd Limit** | Công tắc giới hạn hành trình Tiến (Up) — Đọc mức logic trực tiếp 100Hz |
+| **Limit Switch** | GPIO 32 | **Rev Limit** | Công tắc giới hạn hành trình Lùi (Down) — Đọc mức logic trực tiếp 100Hz |
 | **Motor Driver** | GPIO 13 | **Speed Pulse** | Ngắt đọc xung vận tốc động cơ |
 | **GateWifiButton_2** | GPIO 16 | **RXD2** | Nhận lệnh từ bảng điều khiển |
 | **GateWifiButton_2** | GPIO 17 | **TXD2** | Gửi telemetry tới bảng điều khiển |
@@ -85,6 +85,21 @@ Tần số gửi: tuỳ bảng. Chứa **2 giá trị `float`**:
 | `1` | **Manual** | Giữ góc `alpha_manual` cố định — motor dừng, preview setpoint | `false` |
 | `2` | **Home** | Giảm lifting về 0 với PWM cố định đến khi chạm **Rev Limit Switch** | `true` |
 | `3` | **Direct PWM** | Truyền tín hiệu `u_direct` trực tiếp lên H-Bridge | `true` |
+
+---
+
+## 🛡️ Cơ Chế An Toàn Giới Hạn Hành Trình (Limit Switch Safety)
+
+Nhằm đảm bảo an toàn tuyệt đối cho cơ cấu cơ khí và tránh hiện tượng hệ thống bị tê liệt/kẹt chuyển động do nhiễu:
+
+* **Đọc mức logic thời gian thực (Polling 100Hz):** Trạng thái công tắc giới hạn hành trình Tiến (GPIO 33) và Lùi (GPIO 32) được đọc trực tiếp bằng `digitalRead()` trong hàm `driveActuator()` ở chu kỳ 10ms (100Hz) của vòng điều khiển chính.
+* **Loại bỏ hoàn toàn cơ chế cờ ngắt (No Interrupt Latches):** Không sử dụng ngắt cạnh xung (`CHANGE` ISR) hay biến cờ chốt (`limitFwdActive`, `limitRevActive`). Điều này triệt tiêu 100% rủi ro "kẹt cờ" (stuck flag) do hiện tượng rung tiếp điểm cơ khí (switch bouncing) hoặc nhiễu điện từ (EMI từ động cơ DC / PWM 20kHz).
+* **Tương thích mạch điện trở kéo ngoài (External Pull-down/Pull-up):** Chân GPIO được cấu hình `pinMode(..., INPUT)` thuần, tận dụng điện trở kéo vật lý trên bo mạch để đảm bảo mức điện áp dứt khoát.
+* **Tự động mở khóa 2 chiều an toàn:**
+  * Khi chạm cữ Tiến (`fwdLimit == HIGH`), PWM chiều dương tự động bị cắt về `0.0f`, nhưng chiều âm vẫn được phép hoạt động để điều khiển lùi ra khỏi cữ.
+  * Khi chạm cữ Lùi (`revLimit == HIGH`), PWM chiều âm tự động bị cắt về `0.0f`, chiều dương vẫn được phép hoạt động để tiến ra khỏi cữ.
+  * Ngay khi cơ cấu thoát khỏi công tắc (`LOW`), chiều chuyển động bị khóa được mở lại tức thì trong chu kỳ 10ms tiếp theo mà không cần reset vi điều khiển.
+* **Chế độ Về Gốc (Mode 2 - HOME):** Hệ thống tự động điều khiển lùi với tốc độ an toàn `-HOME_PWM_SPEED` cho đến khi chạm công tắc hành trình Lùi (Rev Limit), sau đó dừng động cơ và reset toàn bộ trạng thái tích phân PID-SMC.
 
 ---
 
