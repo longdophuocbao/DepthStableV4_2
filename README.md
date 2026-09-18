@@ -59,10 +59,10 @@ Tần số gửi: **20Hz** (mỗi 50ms). Chứa **5 giá trị `float`** thiết
 | `0` | Header `0xAA` |
 | `1` | Header `0x55` |
 | `2–5` | `values[0]` — **mode** (chế độ điều khiển hiện tại) |
-| `6–9` | `values[1]` — **estimate_depth** (độ sâu cày ước tính, cm) |
+| `6–9` | `values[1]` — **estimate_depth** (độ sâu cày ước tính, mm) |
 | `10–13` | `values[2]` — **lift_filtered** (góc tay nâng đã lọc, °) |
 | `14–17` | `values[3]` — **tail_filtered** (góc tấm chắn bùn đã lọc, °) |
-| `18–21` | `values[4]` — **depth_target** (độ sâu mục tiêu, cm) |
+| `18–21` | `values[4]` — **depth_target** (độ sâu mục tiêu, mm) |
 | `22` | Checksum (XOR của 20 bytes values) |
 
 ### 2. Bảng điều khiển → ESP32 (`SerialCommand` – 11 Bytes)
@@ -74,7 +74,7 @@ Tần số gửi: tuỳ bảng. Chứa **2 giá trị `float`**:
 | `0` | Header `0xAA` |
 | `1` | Header `0x55` |
 | `2–5` | `values[0]` — **mode** (chế độ điều khiển mong muốn) |
-| `6–9` | `values[1]` — **depth_target** (độ sâu mục tiêu mong muốn, cm) |
+| `6–9` | `values[1]` — **depth_target** (độ sâu mục tiêu mong muốn, mm) |
 | `10` | Checksum (XOR của 8 bytes values) |
 
 ### Bảng Chế Độ Điều Khiển (mode)
