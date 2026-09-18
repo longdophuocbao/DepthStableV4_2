@@ -247,6 +247,6 @@ angle = ((raw_ADC − offsetCh) / 8388607) × SENSOR_LIMIT + userOffset
 | Kênh | `SENSOR_LIMIT` | Đơn vị |
 | :---: | :---: | :--- |
 | CH0 (Lifting) | `345.0` | độ (°) |
-| CH1 (Tailboard) | `250.0` | độ (°) |
+| CH1 (Tailboard) | `250.0` | mm  |
 
 > Kênh CH0 đảo chiều (`REVERSE_CH0 = 1`). Kênh CH1 không đảo (`REVERSE_CH1 = 0`).

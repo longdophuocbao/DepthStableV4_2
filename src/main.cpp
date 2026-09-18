@@ -143,12 +143,25 @@ void readSerial2Command()
                 {
                     if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
                     {
-                        // [0] mode, [1] depth_target
-                        g_mode         = (int)roundf(cmd->values[0]);
-                        g_depth_target = cmd->values[1];
-                        // Mode 0 (Auto), 2 (Home), 3 (Direct PWM) → chạy tự động
-                        // Mode 1 (Manual) → motor dừng, chỉ preview setpoint
-                        g_run_state = (g_mode == 0 || g_mode == 2 || g_mode == 3);
+                        // [0] mode, [1] target
+                        g_mode = (int)roundf(cmd->values[0]);
+                        float target = cmd->values[1];
+
+                        if (g_mode == 0) // Mode AUTO: depth_target [5, 150] cm
+                        {
+                            g_depth_target = constrain(target, 5.0f, 150.0f);
+                        }
+                        else if (g_mode == 1) // Mode MANUAL: alpha_manual [0, 35] deg
+                        {
+                            g_alpha_manual = constrain(target, 0.0f, 35.0f);
+                        }
+                        else if (g_mode == 3) // Mode PWM: u_direct [-150, 150]
+                        {
+                            g_u_direct = constrain(target, -150.0f, 150.0f);
+                        }
+
+                        // Cho phép chạy khi mode là 0 (Auto), 1 (Manual), 2 (Home), 3 (Direct PWM)
+                        g_run_state = (g_mode == 0 || g_mode == 1 || g_mode == 2 || g_mode == 3);
                         xSemaphoreGive(g_mutex);
                     }
                 }
@@ -184,12 +197,19 @@ void serial2CommTask(void *pvParameters)
 
             if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
             {
-                // [0] mode, [1] estimate_depth, [2] lift_filtered, [3] tail_filtered, [4] depth_target
+                // [0] mode, [1] estimate_depth, [2] lift_filtered, [3] tail_filtered, [4] target
                 txTelemetry.values[0] = (float)g_mode;
                 txTelemetry.values[1] = g_estimate_depth;
                 txTelemetry.values[2] = g_liftingangle;
                 txTelemetry.values[3] = g_tailboardangle;
-                txTelemetry.values[4] = g_depth_target;
+                if (g_mode == 0)
+                    txTelemetry.values[4] = g_depth_target;
+                else if (g_mode == 1)
+                    txTelemetry.values[4] = g_alpha_manual;
+                else if (g_mode == 3)
+                    txTelemetry.values[4] = g_u_direct;
+                else
+                    txTelemetry.values[4] = 0.0f;
                 xSemaphoreGive(g_mutex);
             }
 

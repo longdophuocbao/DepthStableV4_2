@@ -24,7 +24,7 @@ struct __attribute__((__packed__)) SerialCommand
 {
     uint8_t head1 = 0xAA;
     uint8_t head2 = 0x55;
-    float values[2]; // [0] mode, [1] depth_target
+    float values[2]; // [0] mode, [1] target (AUTO: 5-150, MANUAL: 0-35, PWM: -150-150)
     uint8_t checksum;
 };
 
