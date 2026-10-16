@@ -260,9 +260,9 @@ void runController()
     // ============================================================
     if (mode == 2)
     {
-        bool homeReached = (digitalRead(LIMIT_SWITCH_REV_PIN) == HIGH);
+        bool homeReached = (digitalRead(LIMIT_SWITCH_FWD_PIN) == HIGH);
 
-        driveActuator(homeReached ? 0.0f : -HOME_PWM_SPEED);
+        driveActuator(homeReached ? 0.0f : HOME_PWM_SPEED);
 
         // Reset toàn bộ trạng thái PID để sẵn sàng cho lần chạy tiếp theo
         g_e_int  = 0.0f;
