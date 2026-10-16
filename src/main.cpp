@@ -3,6 +3,7 @@
 #include <Protocentral_ADS1220.h>
 #include "config.h"
 #include "serial_packets.h"
+#include "uart_frame_parser.h"
 #include "filters.h"
 #include "model.h"
 #include "controller.h"
@@ -84,75 +85,40 @@ void sensorReadTask(void *pvParameters)
 // Gói tin nhận: [0xAA][0x55][mode (float)][depth_target (float)][checksum XOR]
 void readSerial2Command()
 {
-    enum RxState { WAIT_HEAD1, WAIT_HEAD2, READ_PAYLOAD };
-    static RxState rxState = WAIT_HEAD1;
-    static uint8_t rxBuffer[sizeof(SerialCommand)];
-    static int rxIndex = 0;
-
-    int max_bytes = 256;
-    while (Serial2.available() > 0 && max_bytes-- > 0)
+    static UartFrameParser<sizeof(SerialCommand)> parser;
+    parser.expire(millis());
+    int budget = 512;
+    while (Serial2.available() > 0 && budget-- > 0)
     {
-        uint8_t b = Serial2.read();
-        switch (rxState)
+        if (!parser.push(static_cast<uint8_t>(Serial2.read()), millis())) continue;
+        SerialCommand command{};
+        memcpy(&command, parser.data(), sizeof(command));
+        const SerialCommand *cmd = &command;
+        if (!isfinite(cmd->values[0]) || !isfinite(cmd->values[1]) ||
+            cmd->values[0] < 0 || cmd->values[0] > 3 ||
+            cmd->values[0] != roundf(cmd->values[0])) continue;
+        if (g_mutex && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(2)) == pdTRUE)
         {
-        case WAIT_HEAD1:
-            if (b == 0xAA)
-            {
-                rxBuffer[0] = b;
-                rxIndex = 1;
-                rxState = WAIT_HEAD2;
-            }
-            break;
-        case WAIT_HEAD2:
-            if (b == 0x55)
-            {
-                rxBuffer[1] = b;
-                rxIndex = 2;
-                rxState = READ_PAYLOAD;
-            }
-            else if (b == 0xAA)
-            {
-                rxIndex = 1;
-            }
-            else
-            {
-                rxState = WAIT_HEAD1;
-            }
-            break;
-        case READ_PAYLOAD:
-            rxBuffer[rxIndex++] = b;
-            if (rxIndex == sizeof(SerialCommand))
-            {
-                SerialCommand *cmd = (SerialCommand *)rxBuffer;
-                if (calculateChecksumXOR((uint8_t *)cmd->values, sizeof(cmd->values)) == cmd->checksum)
-                {
-                    if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
-                    {
-                        // [0] mode, [1] target
-                        g_mode = (int)roundf(cmd->values[0]);
-                        float target = cmd->values[1];
+            // [0] mode, [1] target
+            g_mode = (int)roundf(cmd->values[0]);
+            float target = cmd->values[1];
 
-                        if (g_mode == 0) // Mode AUTO: depth_target [5, 150] cm
-                        {
-                            g_depth_target = constrain(target, 5.0f, 150.0f);
-                        }
-                        else if (g_mode == 1) // Mode MANUAL: alpha_manual [0, 35] deg
-                        {
-                            g_alpha_manual = constrain(target, 0.0f, 35.0f);
-                        }
-                        else if (g_mode == 3) // Mode PWM: u_direct [-150, 150]
-                        {
-                            g_u_direct = constrain(target, -150.0f, 150.0f);
-                        }
-
-                        // Cho phép chạy khi mode là 0 (Auto), 1 (Manual), 2 (Home), 3 (Direct PWM)
-                        g_run_state = (g_mode == 0 || g_mode == 1 || g_mode == 2 || g_mode == 3);
-                        xSemaphoreGive(g_mutex);
-                    }
-                }
-                rxState = WAIT_HEAD1;
+            if (g_mode == 0) // Mode AUTO: depth_target [5, 150] cm
+            {
+                g_depth_target = constrain(target, 5.0f, 150.0f);
             }
-            break;
+            else if (g_mode == 1) // Mode MANUAL: alpha_manual [0, 35] deg
+            {
+                g_alpha_manual = constrain(target, 0.0f, 35.0f);
+            }
+            else if (g_mode == 3) // Mode PWM: u_direct [-150, 150]
+            {
+                g_u_direct = constrain(target, -150.0f, 150.0f);
+            }
+
+            // Cho phép chạy khi mode là 0 (Auto), 1 (Manual), 2 (Home), 3 (Direct PWM)
+            g_run_state = (g_mode == 0 || g_mode == 1 || g_mode == 2 || g_mode == 3);
+            xSemaphoreGive(g_mutex);
         }
     }
 }
@@ -161,9 +127,8 @@ void readSerial2Command()
 void serial2CommTask(void *pvParameters)
 {
     TickType_t xLastWakeTime = xTaskGetTickCount();
-    const TickType_t xFrequency = pdMS_TO_TICKS(10); // 100Hz
-
-    uint8_t telemetrySendCounter = 0;
+    const TickType_t xFrequency = pdMS_TO_TICKS(2);
+    uint32_t lastTelemetryMs = millis();
 
     for (;;)
     {
@@ -171,12 +136,12 @@ void serial2CommTask(void *pvParameters)
         readSerial2Command();
 
         // 2. Gửi telemetry tới bảng điều khiển với tần số 20Hz (mỗi 50ms)
-        telemetrySendCounter++;
-        if (telemetrySendCounter >= 5)
+        const uint32_t now = millis();
+        if (now - lastTelemetryMs >= 50)
         {
-            telemetrySendCounter = 0;
+            lastTelemetryMs = now;
 
-            SerialTelemetry txTelemetry;
+            SerialTelemetry txTelemetry{};
             txTelemetry.head1 = 0xAA;
             txTelemetry.head2 = 0x55;
 
@@ -197,9 +162,15 @@ void serial2CommTask(void *pvParameters)
                     txTelemetry.values[4] = 0.0f;
                 xSemaphoreGive(g_mutex);
             }
+            else
+            {
+                vTaskDelayUntil(&xLastWakeTime, xFrequency);
+                continue; // Do not publish uninitialized/stale sensor values.
+            }
 
             txTelemetry.checksum = calculateChecksumXOR((uint8_t *)txTelemetry.values, sizeof(txTelemetry.values));
-            Serial2.write((uint8_t *)&txTelemetry, sizeof(SerialTelemetry));
+            if (Serial2.availableForWrite() >= static_cast<int>(sizeof(txTelemetry)))
+                Serial2.write((uint8_t *)&txTelemetry, sizeof(txTelemetry));
         }
 
         vTaskDelayUntil(&xLastWakeTime, xFrequency);
@@ -265,6 +236,8 @@ void setup()
     delay(500);
 
 #ifdef USE_SERIAL2_PANEL
+    Serial2.setRxBufferSize(2048);
+    Serial2.setTxBufferSize(256);
     Serial2.begin(250000, SERIAL_8N1, RXD2_PIN, TXD2_PIN);
     delay(500);
 #endif

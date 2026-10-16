@@ -8,7 +8,7 @@
 // Header: 0xAA 0x55 | Checksum: XOR toàn bộ mảng values
 // ============================================================
 
-// Gói tin telemetry ESP32 → bảng điều khiển (27 bytes)
+// Gói tin telemetry ESP32 → bảng điều khiển (23 bytes)
 // Chỉ gửi những thông tin cần thiết để hiển thị
 struct __attribute__((__packed__)) SerialTelemetry
 {
