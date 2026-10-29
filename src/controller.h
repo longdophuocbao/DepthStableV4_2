@@ -15,6 +15,7 @@ extern volatile float g_tail_filtered;
 
 // --- Tham số điều khiển (cố định sau khi tune) ---
 extern volatile float g_depth_target;
+extern volatile float g_height_soil_mm;
 extern volatile float g_Kp;
 extern volatile float g_Ki;
 extern volatile float g_Kd;

@@ -1,5 +1,7 @@
 #include <Arduino.h>
 #include <SPI.h>
+#include <Preferences.h>
+#include "soil_settings.h"
 #include <Protocentral_ADS1220.h>
 #include "config.h"
 #include "serial_packets.h"
@@ -12,6 +14,10 @@
 #include <WiFi.h>
 #include <ArduinoOTA.h>
 #endif
+
+static Preferences soil_preferences;
+static bool soil_storage_ready = false;
+static float soil_sequence = 0;
 
 // Khởi tạo đối tượng ADS1220
 Protocentral_ADS1220 ads1220;
@@ -85,12 +91,32 @@ void sensorReadTask(void *pvParameters)
 // Gói tin nhận: [0xAA][0x55][mode (float)][depth_target (float)][checksum XOR]
 void readSerial2Command()
 {
-    static UartFrameParser<sizeof(SerialCommand)> parser;
+    static UartFrameParser<sizeof(SerialCommand)> parser(0x55, SOIL_SETTING_HEAD2, sizeof(SoilSetting));
     parser.expire(millis());
     int budget = 512;
     while (Serial2.available() > 0 && budget-- > 0)
     {
-        if (!parser.push(static_cast<uint8_t>(Serial2.read()), millis())) continue;
+        const uint8_t byte = static_cast<uint8_t>(Serial2.read());
+        if (!parser.push(byte, millis())) continue;
+        if (parser.data()[1] == SOIL_SETTING_HEAD2) {
+            SoilSetting setting{};
+            memcpy(&setting, parser.data(), sizeof(setting));
+            const float height = setting.values[0], sequence = setting.values[1];
+            if (soilValuesValid(height, sequence) && sequence >= 1 && soil_storage_ready) {
+                // Save only real changes, never on repeated UART/ESP-NOW frames.
+                // Persistence failure must not produce a successful acknowledgement.
+                bool locked = g_mutex && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(2)) == pdTRUE;
+                if (locked) xSemaphoreGive(g_mutex);
+                if (locked && (soil_preferences.getFloat("height_mm", SOIL_HEIGHT_DEFAULT_MM) == height || soil_preferences.putFloat("height_mm", height) == sizeof(float))) {
+                    if (xSemaphoreTake(g_mutex, pdMS_TO_TICKS(2)) == pdTRUE) {
+                        g_height_soil_mm = height;
+                        soil_sequence = sequence;
+                        xSemaphoreGive(g_mutex);
+                    }
+                }
+            }
+            continue;
+        }
         SerialCommand command{};
         memcpy(&command, parser.data(), sizeof(command));
         const SerialCommand *cmd = &command;
@@ -141,12 +167,17 @@ void serial2CommTask(void *pvParameters)
         {
             lastTelemetryMs = now;
 
+            SoilSetting soil_ack{};
+            soil_ack.head1 = 0xAA;
+            soil_ack.head2 = SOIL_SETTING_HEAD2;
             SerialTelemetry txTelemetry{};
             txTelemetry.head1 = 0xAA;
             txTelemetry.head2 = 0x55;
 
             if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
             {
+                soil_ack.values[0] = g_height_soil_mm;
+                soil_ack.values[1] = soil_sequence;
                 // [0] mode, [1] estimate_depth, [2] lift_filtered, [3] tail_filtered, [4] target
                 txTelemetry.values[0] = (float)g_mode;
                 txTelemetry.values[1] = g_estimate_depth;
@@ -171,6 +202,12 @@ void serial2CommTask(void *pvParameters)
             txTelemetry.checksum = calculateChecksumXOR((uint8_t *)txTelemetry.values, sizeof(txTelemetry.values));
             if (Serial2.availableForWrite() >= static_cast<int>(sizeof(txTelemetry)))
                 Serial2.write((uint8_t *)&txTelemetry, sizeof(txTelemetry));
+            static uint32_t lastSoilAckMs = 0;
+            if (now - lastSoilAckMs >= 200 && Serial2.availableForWrite() >= static_cast<int>(sizeof(soil_ack))) {
+                soil_ack.checksum = calculateChecksumXOR(reinterpret_cast<uint8_t *>(soil_ack.values), sizeof(soil_ack.values));
+                Serial2.write(reinterpret_cast<uint8_t *>(&soil_ack), sizeof(soil_ack));
+                lastSoilAckMs = now;
+            }
         }
 
         vTaskDelayUntil(&xLastWakeTime, xFrequency);
@@ -275,6 +312,9 @@ void setup()
 
     // Tạo Mutex bảo vệ dữ liệu dùng chung và dữ liệu bộ điều khiển
     g_mutex = xSemaphoreCreateMutex();
+    soil_storage_ready = soil_preferences.begin("depth-soil", false);
+    const float saved_height = soil_storage_ready ? soil_preferences.getFloat("height_mm", SOIL_HEIGHT_DEFAULT_MM) : SOIL_HEIGHT_DEFAULT_MM;
+    g_height_soil_mm = soilValuesValid(saved_height, 0) ? saved_height : SOIL_HEIGHT_DEFAULT_MM;
 
     // Khởi tạo các bộ lọc và mô hình quán tính
     filterLifting.init(g_fc_lifting, 100.0f);

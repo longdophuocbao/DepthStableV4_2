@@ -10,6 +10,7 @@ ESP32PWM pwmIN2;
 volatile float g_lifting_filtered = 0.0f;
 volatile float g_tail_filtered    = 0.0f;
 volatile float g_depth_target     = 20.0f;
+volatile float g_height_soil_mm   = 40.0f;
 volatile float g_Kp   = 3.2f;
 volatile float g_Ki   = 0.02f;
 volatile float g_Kd   = 1.0f;
@@ -176,13 +177,14 @@ void runController()
 {
     float liftingangle = g_lifting_filtered;
     float tailangle    = g_tail_filtered;
-    float depth_target, Kp, Ki, Kd, K1, K2, K, tau1, L, alpha_manual, u_direct;
+    float depth_target, height_soil, Kp, Ki, Kd, K1, K2, K, tau1, L, alpha_manual, u_direct;
     int  mode;
     bool run_state, dirty = false;
 
     if (g_mutex != NULL && xSemaphoreTake(g_mutex, pdMS_TO_TICKS(5)) == pdTRUE)
     {
         depth_target = g_depth_target;
+        height_soil = g_height_soil_mm;
         Kp           = g_Kp;
         Ki           = g_Ki;
         Kd           = g_Kd;
@@ -207,7 +209,7 @@ void runController()
 
     if (mode == 0) // Auto
     {
-        sp_raw = (float)get_alpha_ref(liftingangle, tailangle, 40.0, depth_target);
+        sp_raw = (float)get_alpha_ref(liftingangle, tailangle, height_soil, depth_target);
     }
     else if (mode == 1) // Manual
     {
@@ -244,7 +246,7 @@ void runController()
     prev_mode      = mode;
     prev_run_state = run_state;
 
-    float estimatedepth = (float)calculate_estimate_depth(liftingangle, tailangle, 40.0);
+    float estimatedepth = (float)calculate_estimate_depth(liftingangle, tailangle, height_soil);
 
     // --- Cập nhật mô hình Smith Predictor nếu tham số thay đổi ---
     if (dirty)

@@ -9,6 +9,8 @@ template<size_t N>
 class UartFrameParser {
   static_assert(N >= 4, "UART frame too small");
 public:
+  explicit UartFrameParser(uint8_t head2 = 0x55, uint8_t alternate = 0, size_t alternate_size = 0)
+    : head2_(head2), alternate_(alternate), alternate_size_(alternate_size >= 4 && alternate_size <= N ? alternate_size : 0) {}
   bool push(uint8_t byte, uint32_t now) {
     expire(now);
     ++bytes;
@@ -16,11 +18,13 @@ public:
     if (used_ == N) { memmove(buffer_, buffer_ + 1, --used_); }
     buffer_[used_++] = byte;
     align();
-    if (used_ != N) return false;
+    const size_t length = used_ > 1 && alternate_size_ && buffer_[1] == alternate_ ? alternate_size_ : N;
+    if (used_ != length) return false;
     uint8_t checksum = 0;
-    for (size_t i = 2; i < N - 1; ++i) checksum ^= buffer_[i];
-    if (checksum == buffer_[N - 1]) {
-      memcpy(frame_, buffer_, N);
+    for (size_t i = 2; i < length - 1; ++i) checksum ^= buffer_[i];
+    if (checksum == buffer_[length - 1]) {
+      memcpy(frame_, buffer_, length);
+      frame_size_ = length;
       used_ = 0;
       return true;
     }
@@ -36,10 +40,13 @@ public:
     }
   }
   const uint8_t *data() const { return frame_; }
+  size_t size() const { return frame_size_; }
   uint32_t bytes = 0, checksum_errors = 0, sync_errors = 0, partial_timeouts = 0;
 private:
+  uint8_t head2_, alternate_;
+  size_t alternate_size_, frame_size_ = 0;
   void align() {
-    while (used_ && (buffer_[0] != 0xAA || (used_ > 1 && buffer_[1] != 0x55))) {
+    while (used_ && (buffer_[0] != 0xAA || (used_ > 1 && buffer_[1] != head2_ && !(alternate_size_ && buffer_[1] == alternate_)))) {
       memmove(buffer_, buffer_ + 1, --used_);
       ++sync_errors;
     }
