@@ -1,0 +1,11 @@
+{
+  "adc_offset_ch0": 1947410.0,
+  "adc_offset_ch1": 4231062.0,
+  "lift_offset": 0.0,
+  "tail_offset": 0.0,
+  "ch0_reverse": true,
+  "ch1_reverse": false,
+  "adc_full_scale": 8388607,
+  "ch0_span_deg": 345,
+  "ch1_span_deg": 250
+}

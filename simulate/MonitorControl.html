@@ -99,10 +99,7 @@
                             Rate</label>
                         <select id="baudRate"
                             class="w-full border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border h-[42px]">
-                            <option value="9600">9600</option>
-                            <option value="115200">115200</option>
-                            <option value="250000"selected>250000</option>
-                            <option value="500000">500000</option>
+                            <option value="250000" selected>250000</option>
                         </select>
                     </div>
                     <button id="btnToggleConnect"
@@ -120,7 +117,7 @@
                     </div>
                     <div
                         class="bg-slate-50 dark:bg-slate-700/50 py-1.5 rounded border border-slate-200 dark:border-slate-700">
-                        <span class="text-slate-500 dark:text-slate-400 block mb-0.5">CRC Err</span>
+                        <span class="text-slate-500 dark:text-slate-400 block mb-0.5">XOR Err</span>
                         <span id="lblCrcErr" class="font-mono font-bold text-rose-500">0</span>
                     </div>
                     <div
@@ -190,9 +187,8 @@
                                 class="w-full border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border text-sm">
                                 <option value="0">Tự động (Auto)</option>
                                 <option value="1" selected>Thủ công tĩnh (Manual)</option>
-                                <option value="2">Xung bước (Step Wave)</option>
-                                <option value="3">Dao động (Oscillation)</option>
-                                <option value="4">Điều khiển u trực tiếp (Direct u)</option>
+                                <option value="2">Home</option>
+                                <option value="3">Direct PWM</option>
                             </select>
                         </div>
 
@@ -370,22 +366,7 @@
                 </div>
 
                 <div class="flex gap-2">
-                    <button id="btnToggleStart"
-                        class="flex-1 bg-green-600 hover:bg-green-700 dark:bg-green-500 dark:hover:bg-green-600 text-white py-2 rounded-md transition font-medium text-sm flex justify-center items-center gap-1 shadow-sm">
-                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                            <path d="M4 4l12 6-12 6z" />
-                        </svg>
-                        <span id="startText">Bắt Đầu (Start)</span>
-                    </button>
-                    <button id="btnSendParams"
-                        class="flex-1 bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white py-2 rounded-md transition font-medium text-sm flex justify-center items-center gap-1 shadow-sm">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
-                            </path>
-                        </svg>
-                        Cập Nhật
-                    </button>
+                    <p>USB chỉ đọc · Điều khiển bằng GateWifiButton_2</p>
                 </div>
             </div>
 
@@ -787,7 +768,7 @@
                         inp.classList.replace('bg-slate-100', 'bg-white');
                         inp.classList.replace('dark:bg-slate-600', 'dark:bg-slate-700');
                         inp.classList.replace('dark:text-slate-400', 'dark:text-white');
-                        inp.disabled = false;
+                        inp.disabled = true;
                     });
                 } else {
                     div.classList.add('hidden');
@@ -803,8 +784,7 @@
                 }
             };
 
-            // 4: Direct U
-            toggleInput(div_u_direct, p_u_direct, mode === 4);
+            toggleInput(div_u_direct, p_u_direct, false);
 
             // 0: Auto -> Depth Target
             toggleInput(div_depth_target, p_depth_target, mode === 0);
@@ -812,17 +792,7 @@
             // 1: Manual -> SP Ref
             toggleInput(div_sp_ref, p_sp_ref, mode === 1);
 
-            // 2: Step, 3: Oscillation -> Amplitude & Frequency
-            if (mode === 2 || mode === 3) {
-                div_signal_params.classList.remove('hidden');
-                // Tách ra grid 2 cột
-                div_signal_params.classList.add('grid');
-                toggleInput(div_signal_params, [p_sp_amp, p_sp_freq], true);
-            } else {
-                div_signal_params.classList.add('hidden');
-                div_signal_params.classList.remove('grid');
-                toggleInput(div_signal_params, [p_sp_amp, p_sp_freq], false);
-            }
+            toggleInput(div_signal_params, [p_sp_amp, p_sp_freq], false);
 
             // Ẩn/hiện phân mục Độ Sâu tùy theo chế độ (0 = Auto)
             const depthSection = document.getElementById('depth-section');
@@ -839,7 +809,7 @@
         // === KHAI BÁO BIẾN TOÀN CỤC SERIAL BINARY ===
         let port;
         let keepReading = true;
-        let writer;
+        let activeReader;
 
         let MAX_DATA_POINTS = 300; // Số điểm hiển thị tối đa trên biểu đồ để không bị lag
         let recordedData = [];       // Lưu trữ toàn bộ data để xuất CSV
@@ -933,7 +903,7 @@
             responsive: true,
             maintainAspectRatio: false,
             scales: {
-                x: { title: { display: true, text: 'Thời gian thực' } }
+                x: { title: { display: true, text: 'Thời gian MCU (s)' } }
             },
             plugins: {
                 legend: {
@@ -957,7 +927,7 @@
                 datasets: [
                     { label: 'Depth Target (mm)', borderColor: '#94a3b8', borderDash: [5, 5], data: [] },
                     { label: 'Est. Depth (mm)', borderColor: '#ef4444', data: [] },
-                    { label: 'Pred. Depth (mm)', borderColor: '#3b82f6', borderDash: [2, 2], data: [] }
+
                 ]
             },
             options: { ...commonOptions, scales: { ...commonOptions.scales, y: { title: { display: true, text: 'Giá trị' } } } }
@@ -1132,28 +1102,13 @@
                 }
             } else {
                 keepReading = false;
-                if (port) {
-                    // Close port sau khi vòng lặp readLoop thoát
-                    setTimeout(async () => {
-                        try {
-                            await port.close();
-                            isConnected = false;
-
-                            // Cập nhật giao diện nút sang trạng thái Kết nối (Màu xanh)
-                            btnToggleConnect.innerText = "Connect";
-                            btnToggleConnect.classList.remove('bg-rose-500', 'hover:bg-rose-600', 'dark:bg-rose-600', 'dark:hover:bg-rose-700', 'focus:ring-rose-500');
-                            btnToggleConnect.classList.add('bg-blue-600', 'hover:bg-blue-700', 'dark:bg-blue-500', 'dark:hover:bg-blue-600', 'focus:ring-blue-500');
-                        } catch (e) {
-                            console.error("Lỗi khi ngắt kết nối:", e);
-                        }
-                    }, 500);
-                }
+                if (activeReader) await activeReader.cancel().catch(console.warn);
             }
         });
 
         async function readLoop() {
             // Đọc trực tiếp byte nhị phân thay vì dùng TextDecoderStream
-            const reader = port.readable.getReader();
+            const reader = activeReader = port.readable.getReader();
 
             try {
                 while (keepReading) {
@@ -1225,6 +1180,15 @@
                 console.error("Lỗi khi đọc data:", error);
             } finally {
                 reader.releaseLock();
+                activeReader = null;
+                keepReading = false;
+                if (isRecording) btnToggleRecord.click();
+                await port.close().catch(console.warn);
+                port = null;
+                isConnected = false;
+                btnToggleConnect.innerText = "Kết nối COM";
+                btnToggleConnect.classList.remove("bg-rose-500", "hover:bg-rose-600", "dark:bg-rose-600", "dark:hover:bg-rose-700");
+                btnToggleConnect.classList.add("bg-blue-600", "hover:bg-blue-700", "dark:bg-blue-500", "dark:hover:bg-blue-600");
             }
         }
 
@@ -1271,7 +1235,8 @@
         let updateCounter = 0;
         function processParsedData(data) {
              // Đồng bộ tham số từ Board lên UI khi mới kết nối
-            if (needsSync) {
+            if (needsSync || Number(p_mode.value) !== data.mode || updateCounter === 0) {
+                const changed = needsSync || Number(p_mode.value) !== data.mode;
                 document.getElementById('p_mode').value = Math.round(data.mode);
                 document.getElementById('p_depth_target').value = data.depth_target.toFixed(1);
                 if (document.getElementById('val_depth_target')) document.getElementById('val_depth_target').innerText = data.depth_target.toFixed(1);
@@ -1294,9 +1259,8 @@
                 document.getElementById('p_fc_de').value = data.fc_de.toFixed(1);
                 document.getElementById('p_fc_ref').value = data.omega_ref.toFixed(1);
                 // Cập nhật lại giao diện (ẩn hiện các ô nhập liệu theo Mode)
-                p_mode.dispatchEvent(new Event('change'));
+                if (changed) p_mode.dispatchEvent(new Event("change"));
                 needsSync = false;
-                console.log("Parameters synchronized from Board!");
             }
             // Lấy thời gian thực (Real-time) từ hệ thống máy tính theo định dạng HH:mm:ss:SSS
             const now = new Date();
@@ -1306,46 +1270,7 @@
                 String(now.getMilliseconds()).padStart(3, '0');
 
             // CHUẨN HOÁ DỮ LIỆU ĐỂ LƯU CSV
-            const csvRow = {
-                "real_time": realTimeStr,
-                "time_s": data.time_s ?? 0,
-                "y_pred": data.y_pred ?? 0,
-                "est_depth": data.est_depth ?? 0,
-                "mode": data.mode ?? 0,
-                "lift_raw": data.lift_raw ?? 0,
-                "lift_filt": data.lift_filt ?? 0,
-                "tail_raw": data.tail_raw ?? 0,
-                "tail_filt": data.tail_filt ?? 0,
-                "dot_alpha_raw": data.dot_alpha_raw ?? 0,
-                "depth_target": data.depth_target ?? 0,
-                "sp_ref": data.sp_ref ?? 0,
-                "sp_amp": document.getElementById('p_sp_amp').value ?? 0,
-                "sp_freq": document.getElementById('p_sp_freq').value ?? 0,
-                "dot_alpha_ref": data.dot_alpha_ref ?? 0,
-                "ddot_alpha_ref": data.ddot_alpha_ref ?? 0,
-                "alpha_manual": data.alpha_manual ?? 0,
-                "omega_ref": data.omega_ref ?? 0,
-                "e": data.e ?? 0,
-                "de": data.de ?? 0,
-                "s": data.s ?? 0,
-                "u": data.u ?? 0,
-                "u_eq": data.u_eq ?? 0,
-                "u_sw": data.u_sw ?? 0,
-                "u_sw_i": data.u_sw_i ?? 0,
-                "Kp": data.Kp ?? 0,
-                "Ki": data.Ki ?? 0,
-                "Kd": data.Kd ?? 0,
-                "K1": data.K1 ?? 0,
-                "K2": data.K2 ?? 0,
-                "K": data.K ?? 0,
-                "tau1": data.tau1 ?? 0,
-                "L": data.L ?? 0,
-                "fc_lift": data.fc_lift ?? 0,
-                "fc_tail": data.fc_tail ?? 0,
-                "lift_offset": data.lift_offset ?? 0,
-                "tail_offset": data.tail_offset ?? 0,
-                "e_int": data.e_int ?? 0
-            };
+            const csvRow = { real_time: realTimeStr, ...data };
 
             // CHỈ LƯU VÀO MẢNG KHI ĐANG BẬT TÍNH NĂNG RECORD
             if (isRecording) {
@@ -1354,11 +1279,11 @@
             }
 
             // Tên nhãn cho trục X của Chart
-            const t_label = realTimeStr;
+            const t_label = data.time_s.toFixed(3);
             const mcuTime = (data.time_s ?? 0);
             
             // --- TÍNH TOÁN THỜI GIAN ĐÁP ỨNG ---
-            let displayPredDepth = csvRow.y_pred * 1.1 + csvRow.tail_filt * 2.0; // Ước tính công thức cũ
+
             
             updateResponseTime(depthRt, csvRow.depth_target, csvRow.est_depth, mcuTime);
             updateResponseTime(alphaRt, csvRow.sp_ref, csvRow.lift_filt, mcuTime);
@@ -1377,7 +1302,7 @@
             updateTimeUI('val-alpha-time', alphaRt);
 
             // --- Cập nhật Dữ liệu Biểu đồ (Chưa Render) ---
-            pushChartData(chartDepth, t_label, [csvRow.depth_target, csvRow.est_depth, displayPredDepth]);
+            pushChartData(chartDepth, t_label, [csvRow.depth_target, csvRow.est_depth]);
             pushChartData(chartAlpha, t_label, [csvRow.sp_ref, csvRow.lift_filt, csvRow.y_pred]);
             pushChartData(chartControl, t_label, [csvRow.u]);
             pushChartData(chartUeq, t_label, [csvRow.u_eq]);
@@ -1434,127 +1359,8 @@
             }
         }
 
-        // === LOGIC GỬI THAM SỐ XUỐNG BOARD BẰNG PROTOCOL NHỊ PHÂN ===
-        let isSystemRunning = false;
-
-        async function sendParamsToBoard() {
-            if (!port || !port.writable) {
-                alert("Vui lòng kết nối cổng COM trước khi gửi lệnh/tham số!");
-                return false;
-            }
-
-            // Gói tin TX cấu trúc: 19 floats = 76 bytes payload
-            const txParams = [
-                isSystemRunning ? 1.0 : 0.0,
-                parseFloat(document.getElementById('p_mode').value) || 0,
-                parseFloat(document.getElementById('p_depth_target').value) || 0,
-                parseFloat(document.getElementById('p_sp_ref').value) || 0,
-                parseFloat(document.getElementById('p_sp_amp').value) || 0,
-                parseFloat(document.getElementById('p_sp_freq').value) || 0,
-                parseFloat(document.getElementById('p_kp').value) || 0,
-                parseFloat(document.getElementById('p_ki').value) || 0,
-                parseFloat(document.getElementById('p_kd').value) || 0,
-                parseFloat(document.getElementById('p_k1').value) || 0,
-                parseFloat(document.getElementById('p_k2').value) || 0,
-                parseFloat(document.getElementById('p_mk').value) || 1.0,
-                parseFloat(document.getElementById('p_mt').value) || 1e-4,
-                parseFloat(document.getElementById('p_ml').value) || 0,
-                parseFloat(document.getElementById('p_fc_lift').value) || 0,
-                parseFloat(document.getElementById('p_fc_tail').value) || 0,
-                parseFloat(document.getElementById('p_fc_de').value) || 0,
-                parseFloat(document.getElementById('p_fc_ref').value) || 0,
-                parseFloat(document.getElementById('p_u_direct').value) || 0
-            ];
-
-            const TX_PAYLOAD_SIZE = txParams.length * 4; // 76
-            const txBuffer = new ArrayBuffer(2 + TX_PAYLOAD_SIZE + 1); // 79 bytes
-            const txView = new DataView(txBuffer);
-            const txUint8 = new Uint8Array(txBuffer);
-
-            // 1. Header
-            txUint8[0] = 0xAA;
-            txUint8[1] = 0x55;
-
-            // 2. Payload (Chép tuần tự 19 tham số float dạng Little Endian)
-            let offset = 2;
-            txParams.forEach(val => {
-                txView.setFloat32(offset, val, true); // true = little-endian
-                offset += 4;
-            });
-
-            // 3. Tính Checksum (XOR của toàn bộ payload)
-            let checksum = 0;
-            for (let i = 2; i < 2 + TX_PAYLOAD_SIZE; i++) {
-                checksum ^= txUint8[i];
-            }
-            txUint8[2 + TX_PAYLOAD_SIZE] = checksum;
-
-            try {
-                // Gửi mảng nhị phân trực tiếp
-                writer = port.writable.getWriter();
-                await writer.write(txUint8);
-                writer.releaseLock();
-                return true;
-            } catch (err) {
-                console.error("Lỗi khi gửi:", err);
-                alert("Có lỗi khi gửi dữ liệu xuống Board!");
-                if (writer) writer.releaseLock();
-                return false;
-            }
-        }
-
-        // Sự kiện cho nút Bắt đầu (Start) / Dừng (Stop)
-        document.getElementById('btnToggleStart').addEventListener('click', async () => {
-            if (!port || !port.writable) {
-                alert("Vui lòng kết nối cổng COM trước khi Bắt đầu!");
-                return;
-            }
-
-            isSystemRunning = !isSystemRunning;
-            const success = await sendParamsToBoard();
-
-            const btn = document.getElementById('btnToggleStart');
-
-            if (success) {
-                if (isSystemRunning) {
-                    btn.classList.replace('bg-green-600', 'bg-rose-600');
-                    btn.classList.replace('hover:bg-green-700', 'hover:bg-rose-700');
-                    btn.classList.replace('dark:bg-green-500', 'dark:bg-rose-600');
-                    btn.classList.replace('dark:hover:bg-green-600', 'dark:hover:bg-rose-700');
-                    btn.innerHTML = `<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M5 5h10v10H5z"/></svg><span id="startText">Dừng (Stop)</span>`;
-                } else {
-                    btn.classList.replace('bg-rose-600', 'bg-green-600');
-                    btn.classList.replace('hover:bg-rose-700', 'hover:bg-green-700');
-                    btn.classList.replace('dark:bg-rose-600', 'dark:bg-green-500');
-                    btn.classList.replace('dark:hover:bg-rose-700', 'dark:hover:bg-green-600');
-                    btn.innerHTML = `<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6z"/></svg><span id="startText">Bắt Đầu (Start)</span>`;
-                }
-            } else {
-                isSystemRunning = !isSystemRunning; // Hoàn tác trạng thái nếu gửi thất bại
-            }
-        });
-
-        // Sự kiện cho nút Cập Nhật
-        document.getElementById('btnSendParams').addEventListener('click', async () => {
-            const success = await sendParamsToBoard();
-            if (success) {
-                const btn = document.getElementById('btnSendParams');
-                const oldText = btn.innerHTML;
-                btn.innerHTML = "✓ Đã Gửi";
-                btn.classList.replace('bg-blue-600', 'bg-emerald-500');
-                btn.classList.replace('hover:bg-blue-700', 'hover:bg-emerald-600');
-                btn.classList.replace('dark:bg-blue-500', 'dark:bg-emerald-500');
-                btn.classList.replace('dark:hover:bg-blue-600', 'dark:hover:bg-emerald-600');
-                setTimeout(() => {
-                    btn.innerHTML = oldText;
-                    btn.classList.replace('bg-emerald-500', 'bg-blue-600');
-                    btn.classList.replace('hover:bg-emerald-600', 'hover:bg-blue-700');
-                    btn.classList.replace('dark:bg-emerald-500', 'dark:bg-blue-500');
-                    btn.classList.replace('dark:hover:bg-emerald-600', 'dark:hover:bg-blue-600');
-                }, 2000);
-            }
-        });
-
+        // The panel is the only command source.
+        document.querySelectorAll('[id^="p_"]').forEach(el => el.disabled = true);
 
         // === LOGIC XÓA VÀ XUẤT CSV ===
         const btnToggleRecord = document.getElementById('btnToggleRecord');
@@ -1562,6 +1368,7 @@
         const recordText = document.getElementById('recordText');
 
         btnToggleRecord.addEventListener('click', () => {
+            if (!isRecording && !isConnected) return alert("Hãy kết nối COM trước khi ghi.");
             isRecording = !isRecording;
             if (isRecording) {
                 recordText.innerText = "Đang Ghi (Stop)";
@@ -1646,7 +1453,7 @@
                 "depth_target", "sp_ref", "sp_amp", "sp_freq", "dot_alpha_ref", "ddot_alpha_ref", "alpha_manual", "omega_ref",
                 "e", "de", "s", "u", "u_eq", "u_sw", "u_sw_i",
                 "Kp", "Ki", "Kd", "K1", "K2",
-                "K", "tau1", "L", "fc_lift", "fc_tail", "lift_offset", "tail_offset"
+                "K", "tau1", "L", "fc_lift", "fc_tail", "lift_offset", "tail_offset", "e_int", "fc_de"
             ];
 
             // Tạo header
@@ -1674,6 +1481,7 @@
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         });
 
     </script>

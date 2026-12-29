@@ -1,0 +1,103 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync(__dirname+'/../simulate/ExperimentCSV.html','utf8'),source=html.split('<script>')[1].split('</script>')[0];
+const noop=()=>{},canvas=new Proxy({},{get:()=>noop});
+function el(){return {style:{setProperty:noop},classList:{toggle:noop},clientWidth:480,clientHeight:190,append:noop,getContext:()=>canvas,querySelector:el,value:'10 s'}}
+const ids=new Map([...html.matchAll(/id="(.*?)"/g)].map(m=>[m[1],el()]));
+ids.get('zoom').value='19';
+const dir=__dirname+'/../Examples/DEMO_SYNTHETIC';
+const files=fs.readdirSync(dir).filter(f=>f.endsWith('.csv')).map(f=>Object.assign(new Blob([fs.readFileSync(dir+'/'+f)]),{name:f}));
+const captured=[];
+async function fakeFetch(path,opts){
+ if(path.startsWith('/store?')){
+  if(path.endsWith('batch'))captured.push(Buffer.from(opts.body));
+  return {ok:true,json:async()=>({token:'test',trial:'test',rows:captured.reduce((n,b)=>n+b.length/702,0)})}
+ }
+ return {ok:false,status:400};
+}
+const ctx={captured,fetch:fakeFetch,AbortSignal,files,TextDecoderStream,wire:fs.readFileSync(dir+'/ESP.frames'),location:{hostname:''},assert,document:{createElement:el,getElementById:k=>ids.get(k)},devicePixelRatio:1,window:{addEventListener:noop},setInterval:noop,navigator:{serial:{}},Blob,performance,console,confirm:()=>true};
+ctx.grouped=null;
+if(process.argv[2]){
+ const encode=require('./wire.cjs');
+ ctx.grouped=encode(process.argv[2],ctx.wire,source,ctx);
+}
+const test=`(async()=>{
+let now=1712345678000;
+const realDate=Date;
+globalThis.Date=class extends realDate{constructor(t=now){super(t)}static now(){return now}};
+function frame(i){
+ if(grouped)return new Uint8Array(grouped[i]);
+ return new Uint8Array(wire.subarray((i%1200)*702+8,(i%1200+1)*702));
+}
+function gga(id,t,q){
+ updateGps({ntrip:{on:true,state:'mock',bytes:100},port:'test',seq:id,invalid:0,rows:[{gnss_id:id,gnss_rx_ms:t,fix:q,lat_deg:q?22.55:null,lon_deg:q?120.23:null}]});
+}
+reader={};feed(frame(0));controls();
+assert($('home').disabled);
+const commands=[];
+port={writable:{getWriter:()=>({write:async b=>commands.push(b),releaseLock:()=>{}})}};
+function ack(state,key,flags=0,mm=100){
+ const b=commandBytes(state,key,mm);
+ b[1]=83;b[3]=flags;new DataView(b.buffer).setUint16(12,crcLift(b),true);
+ feed(b.slice(0,6));feed(b.slice(6));controls();
+}
+ack(0,13,4);assert($('home').disabled);
+ack(5,13);$('resetStop').onclick();assert.equal(commands.length,0);
+await $('confirmLift').onclick();assert.equal(commands[0][2],1);
+ack(1,14);$('depthMm').value='151';$('applyDepth').onclick();assert(!intent);
+$('depthMm').value='100';$('applyDepth').onclick();await $('confirmLift').onclick();
+assert.equal(commands[1][2],2);assert.equal(commands[1][8],100);
+ack(2,15);assert.equal(activeKey,15);
+$('home').onclick();await $('confirmLift').onclick();assert.equal(commands[2][2],3);
+ack(3,16);assert.equal(activeKey,16);
+ack(4,17,1);assert.equal(activeKey,null);assert($('home').disabled);
+$('haltLift').onclick();await Promise.resolve();assert.equal(commands[3][2],4);
+ack(5,18);assert($('home').disabled);assert(!moving());
+const broken=commandBytes(1,20,0);broken[1]=83;feed(broken);assert.equal(lift.state,5);
+ack(1,19);$('angleDeg').value='12.5';$('angleApply').onclick();await $('confirmLift').onclick();
+assert.equal(commands.at(-1)[2],7);assert.equal(commands.at(-1)[8],125);
+ack(6,20,0,125);assert.equal(activeKey,20);assert($('soilApply').disabled);assert($('holdPwm').disabled);
+$('haltLift').onclick();await Promise.resolve();ack(5,21);
+$('resetStop').onclick();await $('confirmLift').onclick();ack(1,22);
+$('soilMm').value='50.1';$('soilApply').onclick();assert(!intent);
+$('soilMm').value='34.2';$('soilApply').onclick();await $('confirmLift').onclick();
+assert.equal(commands.at(-1)[2],9);assert.equal(new DataView(commands.at(-1).buffer).getInt16(8,true),342);
+ack(8,23);assert($('home').disabled);ack(1,24);
+$('holdPwm').setPointerCapture=noopForTest;
+function noopForTest(){}
+$('pwmValue').value='-80';
+const pointer={button:0,isPrimary:true,pointerId:7,preventDefault:noopForTest};
+await $('holdPwm').onpointerdown(pointer);assert.equal(commands.at(-1)[2],8);
+assert.equal(new DataView(commands.at(-1).buffer).getInt16(8,true),-80);
+ack(7,25,0,-80);assert.equal(activeKey,25);
+$('holdPwm').onpointerup(pointer);await Promise.resolve();assert.equal(commands.at(-1)[2],4);
+assert.equal(activeKey,null);ack(5,26);
+console.log("PASS: USB only, Auto, Home, manual, soil setting, signed PWM hold/release, stop, bad CRC");
+let badFrame=frame(1);badFrame[32]^=3;feed(badFrame);assert.equal(errors,1);
+$('dual').checked=false;await $('record').onclick();assert(recording);
+for(let i=1;i<1200;i++){
+ const packet=frame(i);
+ feed(packet.slice(0,12));feed(packet.slice(12));
+ if(i%5===0)ack(1,i+20);if(i%100===0)await jobs;
+}
+await $('record').onclick();await jobs;assert(!failure);assert.equal(count,1199);assert.equal(captured.length,120);
+let sample=1;
+for(const batch of captured)for(let off=0;off<batch.length;off+=702){
+ assert(batch.subarray(off+8,off+702).equals(wire.subarray(sample*702+8,(sample+1)*702)));
+ sample++;
+}
+assert.equal(sample,1200);
+assert.equal(captured[0][8],170);assert.equal(captured[0][9],100);
+assert.equal(historyRows.length,1200);
+const live=historyRows.slice();
+port=reader=null;resetLift();replay=await loadTrial(files);diskControls();
+assert.equal(replay.rows.length,1200);assert.equal(replay.track.length,120);
+assert.equal(replay.events.length,1);assert.equal(replay.skipped,0);
+for(let i=0;i<1200;i++)for(let j=1;j<50;j++)assert.equal(live[i][j],replay.rows[i][j],replayKeys[j]);
+seek(6.25);assert.equal(historyRows.at(-1)[44],625);assert.equal(trail.length,63);
+seek(1);assert.equal(trail.length,11);
+assert($('connect').disabled);assert($('home').disabled);assert(!await sendLift(1));
+console.log("PASS: live CRC, telemetry + lift multiplex, 1200 x 49 values, 120 track points, seek, marker, command lockout");
+})()`;
+const diskTest="const hosted=true, fields=";
+const liveSource=source.replace("const hosted=location.hostname==='127.0.0.1', fields=",diskTest).replace('if(hosted){ports();poll();setInterval(poll,200)}','');
+vm.runInNewContext(liveSource+test,ctx).catch(e=>{console.error(e);process.exitCode=1});

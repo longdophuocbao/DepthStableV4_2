@@ -1,0 +1,11 @@
+{
+  "version": "4.4",
+  "trial_id": "20261229_142304_DEMO_SYNTHETIC_5d4a1f",
+  "start_ms": 1798525384241,
+  "baud": 921600,
+  "dual": true,
+  "initial_pass": "1",
+  "field": {},
+  "clock": "MCU us and host Unix ms; not PPS",
+  "synthetic": true
+}

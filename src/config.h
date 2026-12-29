@@ -1,6 +1,11 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+#ifndef USB_EXPERIMENT
+#define USB_EXPERIMENT 1
+#endif
+#define USB_BAUD 921600
+
 #include <Arduino.h>
 #include <Protocentral_ADS1220.h>
 
@@ -33,18 +38,6 @@
 // Sử dụng GPIO 13 để hỗ trợ điện trở pull-up nội bộ (INPUT_PULLUP) phòng trường hợp ngõ ra driver là Open-Collector.
 #define MOTOR_SPEED_INT_PIN 13
 
-// Cấu hình sử dụng giao tiếp Serial với Web Dashboard (data/index.html)
-//#define USE_WEB_DASHBOARD
-
-// Cấu hình sử dụng cổng Serial2 giao tiếp với bảng điều khiển GateWifiButton_2
-#define USE_SERIAL2_PANEL
-
-#ifdef USE_SERIAL2_PANEL
-// Định nghĩa chân UART2 để giao tiếp với GateWifiButton_2 panel
-#define RXD2_PIN 16
-#define TXD2_PIN 17
-#endif
-
 // ==================== CẤU HÌNH NẠP CODE KHÔNG DÂY (OTA) ====================
 // #define USE_OTA
 
@@ -55,11 +48,11 @@
 #define OTA_WIFI_AP_MODE
 
 #ifdef OTA_WIFI_AP_MODE
-  #define OTA_AP_SSID "Tractor_AP_OTA"
-  #define OTA_AP_PASSWORD "12345678" // Mật khẩu tối thiểu 8 ký tự
+  #define OTA_AP_SSID ""
+  #define OTA_AP_PASSWORD "" // Mật khẩu tối thiểu 8 ký tự
 #else
-  #define OTA_WIFI_SSID "Ten_Wifi_Cua_Ban"
-  #define OTA_WIFI_PASSWORD "Mat_Khau_Wifi_Cua_Ban"
+  #define OTA_WIFI_SSID ""
+  #define OTA_WIFI_PASSWORD ""
 #endif
 #endif
 

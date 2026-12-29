@@ -1,0 +1,22 @@
+{
+  "status": "closed",
+  "rows": 1200,
+  "gnss": 120,
+  "sample_ids_missing": 0,
+  "intervals_over_15ms": 0,
+  "deadline_miss": 0,
+  "sensor_flags": 0,
+  "gnss_messages": {
+    "0107": 120
+  },
+  "nav_pvt": 120,
+  "rawx": 0,
+  "sfrbx": 0,
+  "fix_histogram": {
+    "4": 120
+  },
+  "ppk_messages_seen": false,
+  "elapsed_host_s": 0.794,
+  "end_ms": 1798525385028,
+  "browser": {}
+}

@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DepthStable · Thu dữ liệu thí nghiệm</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f7;color:#192d44;font:14px "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}header{background:#10273f;color:white}main,.bar{width:min(1550px,96%);margin:auto}.bar,.row,.actions,.key{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bar{padding:15px 0}.bar strong{font-size:20px;letter-spacing:-.6px}.bar small{color:#a8bfd4}.grow{flex:1}button,input,select{font:inherit;padding:9px 14px;border:1px solid #ced8e1;border-radius:7px;background:white;color:inherit}button{font-weight:600;cursor:pointer}button:hover:enabled{filter:brightness(.94)}button:disabled{opacity:.45;cursor:default}#connect{color:#16344b}#record{background:#ce344c;color:white;border:0;min-width:115px}#export{background:#006e69;color:white;border:0}#state{color:#b6c7da}#state.ok{color:#67e7c5}.actions,.stats,article{background:white;border:1px solid #dce3eb;border-radius:12px}.actions{margin:16px 0 10px;padding:13px 16px}input{width:180px}.stats{display:grid;grid-template-columns:repeat(7,1fr);padding:13px 0}.stats div{padding:0 15px;border-right:1px solid #e6ebf1}.stats div:last-child{border:0}small,label,footer,.key{color:#5a6d80;font-size:13px}.stats b{display:block;font-size:20px;margin-top:3px}.row{margin:14px 0 10px}h1,h2{margin:0;font-size:16px}#plots{display:grid;grid-template-columns:1fr 1fr;gap:12px}article{min-width:0;padding:12px 16px 6px}article .row{margin:0 0 6px}.key{gap:14px;min-height:22px}.key span:before{content:"";display:inline-block;width:16px;margin:0 6px 3px 0;border-top:2px solid var(--c)}.key span.dash:before{border-top-style:dashed}canvas{width:100%;height:clamp(155px,23vh,370px);display:block}footer{padding:12px 0 20px;line-height:1.6}.warn,#note.warn{color:#bc3245}#note{color:#006e69;font-weight:600}.row select{padding:5px 9px}#plots.single{grid-template-columns:1fr}.single canvas{height:52vh}#plots.single article:not(.focus){display:none}article button{border:0;background:#eff4f8;padding:4px 9px;font-size:13px} @media(max-width:900px){#plots{grid-template-columns:1fr}.stats{grid-template-columns:repeat(4,1fr);gap:10px}.stats div{padding:0 8px}.stats b{font-size:16px}.bar small{display:none}}
+.gpsPanel{display:grid;grid-template-columns:1.45fr 1fr;gap:18px;padding:8px 0}@media(max-width:980px){.gpsPanel{grid-template-columns:1fr}}
+</style>
+<header><div class="bar"><svg width="34" height="32" viewBox="0 0 34 32" fill="none" stroke="#55dfbf" stroke-width="2.5" stroke-linejoin="round"><path d="M0 17H7L12 5L18 27L24 11L27 17H34"/></svg><strong>DepthStable</strong><small>V4.4　/　THU DỮ LIỆU THÍ NGHIỆM</small><div class="grow"></div><small>ESP · USB 921600 baud</small><span id="state">● Chưa kết nối</span><button id="connect">Kết nối ESP</button></div></header>
+<main>
+<article style="margin-top:12px">
+<div class="row"><h2>Nhật ký thí nghiệm</h2><small id="disk">Ghi trực tiếp · Trials</small><div class="grow"></div><label>Phát lại thư mục <input id="folder" type="file" webkitdirectory multiple style="width:215px"></label></div>
+<div id="binaryInfo"></div><div id="diskStats" style="margin-bottom:8px;font-weight:600"></div><div id="playPanel" hidden><div class="row"><button id="play">Phát</button><select id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select><input id="seek" type="range" style="flex:1" min="0" max="1" step="0.001" value="0" aria-label="Thời gian"><b id="positionTime"></b><button id="exitReplay">Thoát phát lại</button></div><div class="row"><span id="sampleDetail"></span><b id="lastEvent"></b></div></div>
+<details><summary>Điều kiện ruộng và hình học · Điền trước khi ghi, để trống nếu chưa đo</summary>
+<fieldset id="parameters" class="row" style="border:0"><label>Ẩm đất % <input id="soil_moisture_pct" type="number" step="any" style="width:94px"></label><label>Cone Index kPa <input id="cone_index_kpa" type="number" step="any" style="width:94px"></label><label>Lún mm <input id="sinkage_mm" type="number" step="any" style="width:94px"></label><label>PTO rpm <input id="pto_rpm" type="number" step="any" style="width:94px"></label><label>Động cơ rpm <input id="engine_rpm" type="number" step="any" style="width:94px"></label><label>Dốc ° <input id="slope_deg" type="number" step="any" style="width:94px"></label><label>Đất nở mm <input id="soil_bulking_mm" type="number" step="any" style="width:94px"></label><label>Anten X mm <input id="antenna_offset_x_mm" type="number" step="any" style="width:94px"></label><label>Anten Y mm <input id="antenna_offset_y_mm" type="number" step="any" style="width:94px"></label><label>Anten Z mm <input id="antenna_offset_z_mm" type="number" step="any" style="width:94px"></label><label>Rotor R mm <input id="rotor_radius_mm" type="number" step="any" style="width:94px"></label><label>Dao R mm <input id="blade_radius_mm" type="number" step="any" style="width:94px"></label><label>Cao anten mm <input id="antenna_height_mm" type="number" step="any" style="width:94px"></label><label>Ghi chú <input id="field_note"></label></fieldset></details>
+<div class="row"><label>Luống <input id="pass" value="1" style="width:76px"></label><select id="event"><option>Bắt đầu luống</option><option>Cuối luống</option><option>Đo kiểm chứng</option><option>Đổi điều kiện</option><option>Sự kiện khác</option></select><input id="truth" type="number" step="any" placeholder="Độ sâu đo (mm)"><input id="memo" placeholder="Ghi chú / mốc đo"><button id="mark" disabled>+ Đánh dấu</button></div></article>
+<article style="margin-top:12px;border-left:4px solid #007f78">
+<div class="row"><h2>Điều khiển giàn xới</h2><b id="liftInfo" role="status">Chưa kết nối ESP</b><small id="switches"></small><div class="grow"></div><small>USB · ESP32</small><button id="resetStop" hidden disabled>Đặt lại sau dừng</button></div>
+<div class="row"><label for="depthMm">Độ sâu (mm)</label><input id="depthMm" type="number" min="5" max="150" step="1" placeholder="5 – 150" style="width:108px">
+<button id="applyDepth" style="background:#006e69;color:white;padding:11px 19px" disabled>Đặt độ sâu · Auto</button>
+<button id="home" style="background:#163c65;color:white;padding:11px 19px" disabled>↑ Home · Nâng hết</button>
+<div class="grow"></div><button id="haltLift" style="background:#bd263c;color:white;padding:12px 22px;font-size:16px" disabled>■ DỪNG GIÀN · Esc</button></div>
+<div class="row">
+<label for="angleDeg">Góc nâng (°)</label><input id="angleDeg" type="number" step="0.1" min="0" max="35" placeholder="0–35" style="width:102px"><button id="angleApply" disabled>Đặt góc · Manual</button>
+<label for="soilMm">Chiều cao đất (mm)</label><input id="soilMm" type="number" min="0" max="50" step="0.1" placeholder="0–50" style="width:102px"><button id="soilApply" disabled>Lưu vào ESP</button>
+<b id="soilNow">Đất: —</b></div>
+<details id="jog"><summary>Thử PWM trực tiếp · Chỉ khi giàn đã dừng</summary>
+<div class="row"><label for="pwmValue">PWM có dấu</label><input id="pwmValue" type="number" min="-150" max="150" step="1" value="0" style="width:98px"><button id="holdPwm" style="touch-action:none;user-select:none;padding:12px;background:#ffe4ae" disabled>Giữ để chạy · Thả để dừng</button><small>Dương nâng, âm hạ. Từ −150 đến 150, khác 0.</small></div></details>
+<div class="row"><strong id="liftMsg" role="alert"></strong><button id="confirmLift" hidden style="background:#f5c563;padding:10px 20px">Xác nhận</button><button id="cancelLift" hidden>Hủy</button></div>
+<small>Đổi chiều cao đất khi dừng. Sau khi kết nối, giàn chỉ chạy khi có lệnh. Dừng giàn không dừng ghi CSV. Nút trên màn hình không thay thế dừng khẩn cấp phần cứng.</small>
+</article>
+<div class="actions"><label for="trial">Mã thí nghiệm</label><input id="trial" maxlength="60" value="AC18_01"><button id="record" disabled>● Bắt đầu ghi</button><span id="note" role="status">Kết nối ESP để xem tín hiệu.</span><div class="grow"></div><button id="clear" disabled>Lượt mới</button><button hidden id="export" disabled>↓ Xuất CSV</button></div>
+<div class="stats"><div><small>Tốc độ nhận</small><b id="hz">—</b></div><div><small>Chế độ</small><b id="mode">—</b></div><div><small>Thời gian ghi</small><b id="duration">0.00 s</b></div><div><small>Mẫu đã ghi</small><b id="count">0</b></div><div><small>Lỗi CRC</small><b id="xor">0</b></div><div><small>Δt &gt; 15 ms</small><b id="gap">0</b></div><div><small>Mẫu bất thường</small><b id="bad">0</b></div></div>
+<article style="margin-top:12px">
+<div class="row"><h2>ZED-F9P · Quỹ đạo anten</h2><label><input type="checkbox" id="dual" style="width:auto"> Ghi hai nguồn</label><span class="grow"></span><select id="gpsPort" style="max-width:260px" aria-label="Cổng GNSS"></select><button id="refresh">Quét COM</button><select id="baud" aria-label="Baud GNSS"><option>38400</option><option>115200</option><option>230400</option><option>460800</option><option>9600</option></select><button id="linkGps">Kết nối ZED</button></div>
+<div class="gpsPanel"><div style="position:relative"><canvas id="map" style="height:250px;border-radius:8px"></canvas><a id="credit" style="position:absolute;bottom:1px;right:3px;background:white;font-size:12px" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap contributors</a></div>
+<div style="line-height:1.8"><b id="fix" style="font-size:20px">—</b>　<small id="gpsMsg">Chờ Python</small><br>
+<small>Vĩ độ, kinh độ</small>　<b id="position">—</b><br><small>Cao độ MSL</small>　<b id="alt">—</b>　<small>Vệ tinh / HDOP</small>　<b id="sat">—</b><br><small>Vận tốc / độ chính xác đứng</small>　<b id="speedGps">—</b><br><small>Mẫu GNSS đã ghi</small>　<b id="gpsCount">0</b>　<button hidden id="native" disabled>↓ CSV GNSS gốc</button>
+<div class="row"><select id="zoom" aria-label="Thu phóng bản đồ"><option value="15">Rộng</option><option value="17">Khu ruộng</option><option value="19" selected>Chi tiết</option></select><label><input type="checkbox" style="width:auto" id="online"> Tải nền OpenStreetMap qua Internet</label></div>
+<small><b style="color:#00866c">━ RTK Fixed</b>　<b style="color:#b36116">━ Float</b>　<b style="color:#326ad5">━ GNSS / DGPS</b><br>Điểm xám là vị trí cũ. </small><div class="row"><button id="ntrip" disabled>Bật NTRIP</button><small>MOAPRS0 · <span id="nstate">Tắt</span></small></div></div></div></article>
+<div class="row"><h1>Tín hiệu thời gian thực</h1><small id="clock">Thời gian MCU (s)</small><div class="grow"></div><label for="span">Cửa sổ</label><select id="span"><option>5 s</option><option selected>10 s</option><option>30 s</option><option>60 s</option></select><button id="freeze">Dừng hình</button></div>
+<section id="plots"></section>
+<footer>Mở Run_Experiment.cmd để ghi. Dữ liệu lưu trong thư mục Trials của V4.4. Sau khi dừng, chờ thông báo đã đóng phiên. Phát lại chỉ đọc tệp cục bộ khi cả hai COM đã ngắt. Đơn vị độ sâu là mm. Thời gian MCU tính bằng giây. Lệnh PWM sau bảo vệ không phải phép đo điện áp. Không nhập tọa độ kiểm chứng nếu chưa xác định vị trí đo.</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const keys = [
+            "time_s", "y_pred", "est_depth", "mode",
+            "lift_raw", "lift_filt", "tail_raw", "tail_filt", "dot_alpha_raw",
+            "depth_target", "sp_ref", "dot_alpha_ref", "ddot_alpha_ref", "alpha_manual", "omega_ref",
+            "e", "de", "s", "u", "u_eq", "u_sw", "u_sw_i",
+            "Kp", "Ki", "Kd", "K1", "K2", "K", "tau1", "L", "fc_lift", "fc_tail", "lift_offset", "tail_offset", "e_int",
+            "fc_de", "sp_amp", "sp_freq"
+        ];
+const defs=[
+ ['Độ sâu làm việc','mm',['est_depth','Ước lượng'],['depth_target','Đặt',1]],
+ ['Góc nâng','°',['lift_filt','Sau lọc'],['sp_ref','Tham chiếu',1],['y_pred','Dự đoán']],
+ ['Góc tấm chắn','°',['tail_filt','Sau lọc'],['tail_raw','Trước lọc']],
+ ['Lệnh điều khiển','PWM',['u','Tổng'],['u_eq','Tương đương'],['u_sw','Chuyển mạch']],
+ ['Sai số góc nâng','°',['e','Sai số']],
+ ['Mặt trượt','',['s','s']],
+ ['Tín hiệu góc nâng','°',['lift_filt','Sau lọc'],['lift_raw','Trước lọc']],
+ ['PWM sau bảo vệ','duty',['u_applied','PWM'],['limit_fwd','Trên'],['limit_rev','Dưới']],
+ ['ADC nguyên bản','count',['adc_ch0_raw','Nâng'],['adc_ch1_raw','Tấm chắn']],
+ ['Đạo hàm sai số','°/s',['de','de']]
+];
+const colors=['#007f78','#d26420','#5958cb'];
+let frozen=false,historyRows=[],view=[],active=null;
+const charts=defs.map(([name,unit,...lines])=>{
+ const el=document.createElement('article');
+ el.innerHTML='<div class="row"><h2>'+name+'</h2><small>'+unit+'</small><div class="grow"></div><button>Phóng to</button></div><div class="key"></div><canvas></canvas>';
+ $('plots').append(el);
+ const btn=el.querySelector('button');
+ btn.onclick=()=>{
+  active=active?null:el;
+  $('plots').classList.toggle('single',!!active);el.classList.toggle('focus',!!active);
+  btn.textContent=active?'Thu nhỏ':'Phóng to';draw();
+ };
+ const series=lines.map(([key,label,dash],i)=>{
+  const tag=document.createElement('span');tag.style.setProperty('--c',colors[i]);if(dash)tag.className='dash';
+  el.querySelector('.key').append(tag);tag.textContent=label+'  —';
+  return {tag,label,index:keys.indexOf(key)>=0?keys.indexOf(key):38+['run_state','control_state','limit_fwd','limit_rev','u_applied','height_soil_mm','sample_id','stop_reason','adc_ch0_raw','adc_ch1_raw','sensor_status','timestamp_us'].indexOf(key),dash,color:colors[i]};
+ });
+ return {el,series,canvas:el.querySelector('canvas')};
+});
+function draw(){
+ const rows=frozen?view:historyRows, last=rows.at(-1), range=parseInt($('span').value);
+ const end=Math.max(range,last?.[0]??0),start=end-range;
+ let first=0;while(first<rows.length && rows[first][0]<start)first++;
+ $('clock').textContent='MCU · '+(last?last[0].toFixed(3)+' s':'—')+(frozen?' · Đã dừng hình':'');
+ for(const {el,series,canvas} of charts){
+  if(active&&active!==el)continue;
+  const W=canvas.clientWidth,H=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
+  if(!W||!H)continue;
+  if(canvas.width!==Math.round(W*dpr)||canvas.height!==Math.round(H*dpr)){canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr)}
+  const g=canvas.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  let lo=Infinity,hi=-Infinity;
+  for(const s of series){
+   s.tag.textContent=s.label+'  '+(last?last[s.index].toFixed(2):'—');
+   for(let i=first;i<rows.length;i++){const v=rows[i][s.index];lo=Math.min(lo,v);hi=Math.max(hi,v)}
+  }
+  if(!last){lo=0;hi=1}
+  const pad=Math.max(.05,(hi-lo)*.12,Math.abs(hi)*.008);lo-=pad;hi+=pad;
+  const left=54,w=W-left-24,h=H-36,x=t=>left+w*(t-start)/range,y=v=>10+h*(hi-v)/(hi-lo);
+  g.font='11px Segoe UI, sans-serif';g.fillStyle='#667b91';g.lineWidth=1;g.strokeStyle='#e5ebf1';g.setLineDash([]);
+  g.beginPath();g.textAlign='right';
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;g.moveTo(left,y(v));g.lineTo(left+w,y(v));if(last)g.fillText(v.toFixed(hi-lo<1?3:hi-lo<10?2:1),left-7,y(v)+4)}
+  g.textAlign='center';const n=w<400?3:5;
+  for(let i=0;i<=n;i++){const t=start+range*i/n;g.moveTo(x(t),10);g.lineTo(x(t),10+h);g.fillText(t.toFixed(1),x(t),H-7)}
+  g.stroke();
+  if(!last){g.fillText('Chờ dữ liệu từ ESP32',left+w/2,H/2);continue}
+  for(const s of [...series].reverse()){
+   g.strokeStyle=s.color;g.lineWidth=1.7;g.setLineDash(s.dash?[6,4]:[]);g.beginPath();
+   for(let i=first;i<rows.length;i++){
+    const row=rows[i],a=x(row[0]),b=y(row[s.index]);
+    if(i===first||row[0]-rows[i-1][0]>.015)g.moveTo(a,b);else g.lineTo(a,b);
+   }
+   g.stroke();
+  }
+ }
+}
+let recording=false,port=null,reader=null,busy=false,stopping=false;
+let pending=new Uint8Array(),previous=null,arrival=-Infinity,rate=0,rateStart=performance.now();
+let run='',count=0,firstT=0,lastT=0,errors=0,gaps=0,bad=0;
+function note(text,warn=false){$('note').textContent=text;$('note').classList.toggle('warn',warn)}
+
+// ZED-F9P: keep original GNSS epochs, independent of display and ESP sample rate.
+const hosted=location.hostname==='127.0.0.1', fields='gnss_id gnss_rx_ms utc_hhmmss fix satellites hdop lat_deg lon_deg altitude_msl_m geoid_m ellipsoid_m correction_age_s ground_speed_mps gnss_vacc_mm'.split(' ');
+const quality=['No fix','GNSS','DGPS','PPS','RTK Fixed','RTK Float','Ước tính','Manual','Mô phỏng'];
+let gpsPort='',cursor=-1,lastGps=null,trail=[],epochs=[],startMs=0,endMs=0,dual=false,changing=false,polling=false,saving=false,serviceOK=false,missed=false;
+const freshGps=()=>serviceOK&&gpsPort&&lastGps&&Date.now()-lastGps.gnss_rx_ms<2000&&Date.now()>=lastGps.gnss_rx_ms;
+const validGps=()=>replay?!!lastGps&&playAt-lastGps.at<2&&lastGps.lat_deg!=null:freshGps()&&lastGps.lat_deg!=null;
+const api=async(path,opt={})=>{
+ const r=await fetch(path,{signal:AbortSignal.timeout(3500),...opt});
+ if(!r.ok)throw Error(r.status);return r.json()
+};
+async function ports(){
+ try{
+  const list=await api('/ports'),select=$('gpsPort');select.replaceChildren();
+  for(const [name,desc] of Object.entries(list))select.add(new Option(name+' · '+desc,name));
+  if(!select.length)select.add(new Option('Không tìm thấy COM',''));
+  if(gpsPort)select.value=gpsPort;
+ }catch{$('gpsMsg').textContent='Không truy cập được Python.'}
+}
+let ntripOn=false;
+$('ntrip').onclick=async()=>{
+ if(!ntripOn&&!confirm('Kết nối MOAPRS0 tại 140.110.166.151:2101? NTRIP v1 qua TCP không mã hóa. Tài khoản và vị trí GGA sẽ được gửi tới caster. Chỉ bật khi dùng mạng tin cậy.'))return;
+ try{
+  await api('/ntrip',{method:'POST',headers:{'X-Experiment':'1'},body:JSON.stringify({enable:!ntripOn})});
+  await poll();
+ }catch{alert('Kiểm tra Python và chờ GGA có vị trí trước khi bật NTRIP.')}
+};
+function updateGps(data){
+ if(replay)return;
+ ntripOn=data.ntrip.on;
+ $('ntrip').textContent=ntripOn?'Tắt NTRIP':'Bật NTRIP';
+ $('nstate').textContent=data.ntrip.state+' · '+data.ntrip.bytes+' B'+(ntripOn&&data.ntrip.age!=null?' · '+data.ntrip.age+' s':'');
+ serviceOK=true;
+ if(cursor>=0&&(data.seq<cursor||data.rows[0]?.gnss_id>cursor+1)){
+  if(recording||count)missed=true;
+  lastGps=null;
+ }
+ gpsPort=data.port;cursor=data.seq;
+ for(const p of data.rows){
+  lastGps=p;
+  if(dual&&recording)epochs.length++;
+  trail.push(p);
+ }
+ if(trail.length>12000)trail=trail.slice(-12000);
+ $('gpsMsg').textContent=data.error||(!gpsPort?'Chọn cổng của ZED-F9P':gpsPort+' · '+(freshGps()?(lastGps.source||'GGA'):'Chờ GNSS / mất tín hiệu')+' · Lỗi '+data.invalid);
+ if(!replay&&(data.rows.length||!freshGps()))mapDraw();
+}
+async function poll(){
+ if(replay||!hosted||changing||polling)return;
+ polling=true;
+ try{updateGps(await api('/gps?'+cursor))}
+ catch{serviceOK=false;$('gpsMsg').textContent='Mất kết nối Python. Kiểm tra Run_Experiment.cmd.'}
+ finally{polling=false;controls()}
+}
+$('refresh').onclick=ports;
+$('linkGps').onclick=async()=>{
+ if(changing||recording)return;
+ changing=true;controls();
+ try{
+  while(polling)await new Promise(r=>setTimeout(r,20));
+  const device=gpsPort?'':$('gpsPort').value;
+  if(!gpsPort&&!device)throw Error();
+  const data=await api('/receiver',{method:'POST',headers:{'X-Experiment':'1'},body:JSON.stringify({port:device,baud:$('baud').value})});
+  lastGps=null;trail=[];cursor=-1;updateGps(data);mapDraw()
+ }catch{alert('Không mở được COM của ZED-F9P. Kiểm tra cáp, chọn đúng cổng và đóng u-center.')}
+ finally{changing=false;controls()}
+};
+function gpsControls(){
+ const p=lastGps,live=freshGps();
+ $('speedGps').textContent=live&&p.ground_speed_mps!=null?p.ground_speed_mps.toFixed(2)+' m/s · VAcc '+p.gnss_vacc_mm+' mm':'—';
+ $('ntrip').disabled=!ntripOn&&!validGps();
+ $('gpsPort').disabled=$('baud').disabled=$('refresh').disabled=!hosted||changing||!!gpsPort||recording;
+ $('linkGps').disabled=!hosted||changing||recording;
+ $('linkGps').textContent=gpsPort?'Ngắt ZED':'Kết nối ZED';
+ $('dual').disabled=!hosted||recording||!!count;
+ $('fix').textContent=live?quality[p.fix]:'—';
+ $('fix').style.color=live&&p.fix===4?'#007767':'#b36116';
+ $('position').textContent=validGps()?p.lat_deg.toFixed(8)+', '+p.lon_deg.toFixed(8):'—';
+ $('sat').textContent=live?p.satellites+' / '+(p.hdop??'—'):'—';
+ $('alt').textContent=validGps()&&p.altitude_msl_m!=null?p.altitude_msl_m.toFixed(3)+' m':'—';
+ $('gpsCount').textContent=epochs.length.toLocaleString('vi-VN')+(missed?' · Kiểm tra gián đoạn':'');
+ $('native').disabled=recording||!epochs.length||saving;
+ if(!recording&&$('dual').checked&&!validGps())$('record').disabled=true;
+ if(recording&&dual&&!validGps())$('gpsMsg').textContent='Thiếu vị trí GNSS · ESP vẫn đang ghi';
+ if(saving)$('clear').disabled=$('export').disabled=true;
+}
+$('dual').checked=hosted;
+if(!hosted)$('gpsMsg').textContent='Mở Run_Experiment.cmd để dùng ZED-F9P.';
+// North-up Web Mercator with an offline metric grid; tiles only on explicit opt-in.
+const tileCache=new Map();
+function mapDraw(){
+ const c=$('map'),w=c.clientWidth,h=c.clientHeight,d=Math.min(2,devicePixelRatio||1);
+ if(!w||!h)return;
+ c.width=w*d;c.height=h*d;
+ const g=c.getContext('2d');g.scale(d,d);g.fillStyle='#edf5f4';g.fillRect(0,0,w,h);
+ const center=trail.findLast(p=>p.lat_deg!=null);
+ if(!center){g.fillStyle='#4e6975';g.textAlign='center';g.fillText('Chờ tọa độ ZED-F9P',w/2,h/2);return}
+ const online=$('online').checked,z=Number($('zoom').value),size=256*2**z;
+ const X=p=>size*(.5+p.lon_deg/360),Y=p=>size*(.5-Math.asinh(Math.tan(Math.max(-85,Math.min(85,p.lat_deg))*Math.PI/180))/(2*Math.PI));
+ const ox=X(center)-w/2,oy=Y(center)-h/2, mpp=40075016.686*Math.cos(center.lat_deg*Math.PI/180)/size;
+ if(online){
+  for(let i=Math.floor(ox/256);i<=(ox+w)/256;i++)for(let j=Math.floor(oy/256);j<=(oy+h)/256;j++){
+   const key=[z,i,j].join('/');
+   if(!tileCache.has(key)){
+    const img=new Image();tileCache.set(key,img);img.onload=mapDraw;img.src='https://tile.openstreetmap.org/'+key+'.png';
+   }
+   const img=tileCache.get(key);if(img.complete&&img.naturalWidth)g.drawImage(img,i*256-ox,j*256-oy);
+  }
+  while(tileCache.size>128)tileCache.delete(tileCache.keys().next().value);
+ }
+ const unit=[.5,1,2,5,10,20,50,100,200,500,1000].find(v=>v>=mpp*65)||2000,step=unit/Math.max(.000001,mpp);
+ const origin=trail.find(p=>p.lat_deg!=null);
+ g.beginPath();g.strokeStyle='#33596630';
+ for(let x=(X(origin)-ox)%step;x<w;x+=step){g.moveTo(x,0);g.lineTo(x,h)}
+ for(let y=(Y(origin)-oy)%step;y<h;y+=step){g.moveTo(0,y);g.lineTo(w,y)}
+ g.stroke();
+ let prev=null;
+ for(const p of trail){
+  if(p.lat_deg==null){prev=null;continue}
+  if(prev&&p.gnss_rx_ms-prev.gnss_rx_ms<2000){
+   g.beginPath();g.moveTo(X(prev)-ox,Y(prev)-oy);g.lineTo(X(p)-ox,Y(p)-oy);
+   g.strokeStyle=p.fix===4?'#00866c':p.fix===5?'#dc8110':'#326ad5';g.lineWidth=3;g.stroke();
+  }
+  prev=p;
+ }
+ g.beginPath();g.arc(w/2,h/2,6,0,Math.PI*2);g.fillStyle=validGps()?'#122b46':'#87939f';g.fill();g.strokeStyle='white';g.lineWidth=2;g.stroke();
+ g.fillStyle='#ffffffdc';g.fillRect(8,8,145,27);g.fillStyle='#133551';g.font='bold 12px Segoe UI';g.fillText('↑ BẮC    ·    Lưới '+unit+' m',16,26)
+}
+$('zoom').onchange=mapDraw;
+$('online').onchange=()=>{$('credit').hidden=!$('online').checked;mapDraw()};
+window.addEventListener('resize',mapDraw);
+
+// Lift commands are sent only on the ESP Web Serial port after a valid status frame.
+let holdId=null,queuedStop=false,lift=null, intent=null, activeKey=null, pendingOp=null, txError='', writing=false;
+const moving=()=>lift&&[2,3,6,7].includes(lift.state);
+const liveLift=()=>reader&&!stopping&&lift&&performance.now()-lift.at<300&&performance.now()-arrival<300;
+function crcLift(b){
+ let v=65535;
+ for(let i=0;i<12;i++){v^=b[i]<<8;for(let n=0;n<8;n++)v=((v<<1)^((v&32768)?0x1021:0))&65535}
+ return v
+}
+function commandBytes(op,key,mm){
+ const b=new Uint8Array(14),v=new DataView(b.buffer);
+ b.set([173,67,op]);v.setUint32(4,key,true);v.setInt16(8,mm,true);b[11]=2;
+ v.setUint16(12,crcLift(b),true);return b;
+}
+async function sendLift(op,mm=0){
+ if(replay||!lift||!port?.writable||(op!==4&&(!liveLift()||writing)))return false;
+ let writer;
+ try{
+  if(writing&&op===4){queuedStop=true;return false}
+  writer=port.writable.getWriter();writing=true;
+  await writer.write(commandBytes(op,lift.key,mm));return true;
+ }catch{
+  activeKey=null;pendingOp=null;txError='Lỗi gửi USB. Kiểm tra dừng tại máy.';
+  return false;
+ }finally{if(writer){writer.releaseLock();writing=false;if(queuedStop){queuedStop=false;void sendLift(4)}}}
+}
+function resetLift(){
+ holdId=null;queuedStop=false;lift=null;intent=null;pendingOp=null;activeKey=null;txError='';liftUI();
+}
+function stopLift(){
+ holdId=null;activeKey=null;intent=null;pendingOp=null;
+ if(lift)void sendLift(4);
+ liftUI()
+}
+function statusLift(v,i){
+ const state=v.getUint8(i+2),flags=v.getUint8(i+3),key=v.getUint32(i+4,true);
+ if(state<1||state>8||flags>3||v.getUint8(i+11)!==2)return;
+ lift={state,flags,key,mm:v.getInt16(i+8,true),reason:v.getUint8(i+10),at:performance.now()};
+ if(intent&&intent.key!==key)intent=null;
+ if(pendingOp&&pendingOp.key!==key){
+  const matches=(pendingOp.op===3&&state===3)||
+    (({2:2,7:6,8:7})[pendingOp.op]===state&&lift.mm===pendingOp.mm);
+  if(key===((pendingOp.key+1)>>>0)&&matches&&(state!==7||holdId!==null))activeKey=key;
+  pendingOp=null
+ }
+ if(activeKey!==key||!moving())activeKey=null;
+}
+function liftUI(){
+ if(replay)return;
+ const live=liveLift(),state=lift?.state,flags=lift?.flags??0;
+ const reasons=['','Dừng theo yêu cầu hoặc giới hạn','Mất nhịp USB','Home quá 15 s','Lỗi lưu chiều cao đất','Hai công tắc cùng tác động','ADC bất thường'];
+ const can=live&&!pendingOp&&flags!==3;
+ const ready=can&&[1,2,4,6].includes(state);
+ const idle=can&&[1,4].includes(state);
+ $('resetStop').hidden=state!==5;
+ $('resetStop').disabled=!(can&&state===5);
+ $('applyDepth').disabled=$('angleApply').disabled=!ready;
+ $('home').disabled=!ready||!!(flags&1);
+ $('soilApply').disabled=!idle;
+ $('holdPwm').disabled=holdId===null&&!idle;
+ $('pwmValue').disabled=holdId!==null;
+ $('haltLift').disabled=!reader||!lift;
+ $('soilNow').textContent=live?'Đất: '+previous[43].toFixed(1)+' mm':'Đất: —';
+ $('liftInfo').textContent=!live?(reader?'Chờ phản hồi điều khiển · Kiểm tra firmware USB V4.4':'Chưa kết nối ESP'):
+  ['', 'Sẵn sàng · Đã dừng','Auto · '+lift.mm+' mm','Đang nâng về Home','Đã chạm Home · Dừng','Đã dừng','Manual · '+(lift.mm/10).toFixed(1)+'°','PWM · '+lift.mm,'Đang lưu chiều cao đất'][state]+
+  (state===5?' · '+(reasons[lift.reason]||''):'');
+ $('switches').textContent=live?'Trên GPIO 33: '+(flags&1?'CHẠM':'mở')+'  ·  GPIO 32: '+(flags&2?'CHẠM':'mở'):'';
+ if(intent&&(!live||performance.now()>intent.until||intent.key!==lift.key))intent=null;
+ $('confirmLift').hidden=$('cancelLift').hidden=!intent;
+ $('liftMsg').textContent=txError||(intent?intent.label:pendingOp?'Đang chờ ESP xác nhận…':'');
+}
+function prepare(op,mm,label){
+ if(!liveLift()||pendingOp)return;
+ txError='';intent={op,mm,label,key:lift.key,until:performance.now()+6000};liftUI()
+}
+$('resetStop').onclick=()=>prepare(1,0,'Đặt lại trạng thái dừng? Giàn vẫn đứng yên.');
+function setTenth(id,op,max,label){
+ const raw=$(id).value.trim(),n=Number(raw)*10;
+ if(!raw||!Number.isInteger(n)||n<0||n>max*10){
+  intent=null;txError='Nhập từ 0 đến '+max+' với tối đa một chữ số thập phân.';liftUI();return
+ }
+ prepare(op,n,label+(n/10).toFixed(1)+(op===7?'°? Giàn có thể chuyển động.':' mm vào ESP?'));
+}
+$('angleApply').onclick=()=>setTenth('angleDeg',7,35,'Đặt góc nâng ');
+$('soilApply').onclick=()=>setTenth('soilMm',9,50,'Lưu chiều cao đất ');
+function releaseHold(e){
+ if(holdId!==null&&(!e||e.pointerId===undefined||e.pointerId===holdId))stopLift();
+}
+$('holdPwm').onpointerdown=async e=>{
+ if(e.button!==0||!e.isPrimary||holdId!==null||replay||document.hidden||!liveLift()||pendingOp||writing||![1,4].includes(lift.state))return;
+ e.preventDefault();
+ const pwm=Number($('pwmValue').value);
+ intent=null;txError='';
+ if(!Number.isInteger(pwm)||pwm===0||Math.abs(pwm)>150){txError='PWM phải là số nguyên khác 0, từ −150 đến 150.';liftUI();return}
+ if(lift.flags&(pwm>0?1:2)){txError='Công tắc hành trình đã chạm.';liftUI();return}
+ $('holdPwm').setPointerCapture(e.pointerId);holdId=e.pointerId;
+ pendingOp={op:8,key:lift.key,mm:pwm,at:performance.now()};liftUI();
+ if(!await sendLift(8,pwm))stopLift();
+};
+$('holdPwm').onpointerup=$('holdPwm').onpointercancel=$('holdPwm').onlostpointercapture=releaseHold;
+$('holdPwm').oncontextmenu=e=>e.preventDefault();
+$('jog').ontoggle=()=>{if(!$('jog').open)releaseHold()};
+window.addEventListener('blur',()=>releaseHold());
+$('applyDepth').onclick=()=>{
+ const mm=Number($('depthMm').value);
+ if(!Number.isInteger(mm)||mm<5||mm>150){intent=null;txError='Nhập số nguyên từ 5 đến 150 mm.';liftUI();return}
+ prepare(2,mm,'Chạy Auto ở '+mm+' mm? Giàn xới có thể nâng hoặc hạ.')
+};
+$('angleDeg').oninput=$('soilMm').oninput=$('depthMm').oninput=$('cancelLift').onclick=()=>{intent=null;txError='';liftUI()};
+$('home').onclick=()=>prepare(3,0,'Nâng giàn xới đến công tắc trên?');
+$('haltLift').onclick=stopLift;
+$('confirmLift').onclick=async()=>{
+ liftUI();
+ if(!intent||writing||!liveLift()||document.hidden)return;
+ const req=intent;intent=null;
+ if(lift.flags===3||(req.op===3&&(lift.flags&1)))return;
+ pendingOp={...req,at:performance.now()};liftUI();
+ if(!await sendLift(req.op,req.mm))pendingOp=null
+};
+window.addEventListener('keydown',e=>{if(e.key==='Escape')stopLift()});
+window.addEventListener('pagehide',stopLift);
+window.addEventListener('visibilitychange',()=>{if(document.hidden&&(pendingOp||moving()))stopLift()});
+setInterval(()=>{
+ if(pendingOp&&performance.now()-pendingOp.at>400){txError='Không có xác nhận. Kiểm tra tại máy.';stopLift()}
+ if(activeKey!==null){
+  if(!liveLift()||document.hidden||(lift.state===7&&holdId===null))stopLift();
+  else if(!writing&&activeKey===lift.key&&!pendingOp)void sendLift(6)
+ }
+ liftUI()
+},100);
+
+function controls(){
+ if(replay){diskControls();return}
+ liftUI();
+ const fresh=reader&&performance.now()-arrival<1000;
+ $('connect').disabled=busy||stopping;
+ $('connect').textContent=port?'Ngắt ESP':'Kết nối ESP';
+ $('state').textContent=fresh?'● Đang nhận':port?'● Chờ tín hiệu':'● Chưa kết nối';
+ $('state').classList.toggle('ok',!!fresh);
+ $('record').disabled=!recording&&(!fresh||!!count);
+ $('record').textContent=recording?'■ Dừng ghi':'● Bắt đầu ghi';
+ $('export').disabled=$('clear').disabled=recording||!count;
+ $('trial').disabled=recording||!!count;gpsControls();diskControls();
+ $('count').textContent=count.toLocaleString('vi-VN');
+ $('duration').textContent=(count?lastT-firstT:0).toFixed(2)+' s';
+ $('mode').textContent=liveLift()&&[1,4,5,8].includes(lift.state)?'Dừng USB':fresh?['Auto','Manual','Home','Direct PWM'][previous[3]]:'—';
+ for(const [id,num] of [['xor',errors],['bad',bad],['gap',gaps]]){
+  $(id).textContent=num;$(id).classList.toggle('warn',num>0)
+ }
+}
+
+// V4.4: the local recorder is authoritative. At most 2 seconds of queued USB data.
+let session='',jobs=Promise.resolve(),backlog=0,packets=[],failure=false,opening=false;
+async function storeRequest(action,body){
+ const r=await fetch('/store?'+action,{method:'POST',headers:{'X-Experiment':'1','X-Session':session},
+  body:action==='batch'?body:JSON.stringify({...body,token:session}),signal:AbortSignal.timeout(6000)});
+ if(!r.ok)throw Error('Ghi ổ đĩa thất bại · '+r.status);
+ return r.json()
+}
+function failed(err){
+ if(failure)return;
+ failure=true;recording=false;saving=false;opening=false;
+ note('DỪNG GHI · Kiểm tra Python và ổ đĩa. '+err.message,true);
+ $('disk').textContent='Lỗi · Kiểm tra Trials';controls();
+}
+function postJob(kind,data){
+ backlog++;
+ jobs=jobs.then(async()=>{
+  if(failure)return;
+  const answer=await storeRequest(kind,data);
+  if(answer.error)throw Error(answer.error);
+  $('disk').textContent='Trials / '+answer.trial+' · '+answer.rows+' mẫu';
+  $('diskStats').textContent='Mất ID: '+answer.dropped+'  ·  Trễ: '+answer.late+'  ·  Cờ ADC: '+answer.sensors+(dual?'  ·  PVT: '+answer.pvt+'  ·  RAWX: '+answer.rawx+'  ·  SFRBX: '+answer.sfrbx:'');
+  $('diskStats').classList.toggle('warn',!!(answer.dropped||answer.late||answer.sensors||(dual&&(!answer.rawx||!answer.sfrbx))));
+  if(kind==='stop'){
+   saving=false;session='';
+   if(answer.rows!==count)throw Error('Số mẫu không khớp.');
+   note('Đã lưu và đóng phiên trên ổ cứng.');controls()
+  }
+ }).catch(failed).finally(()=>backlog--);
+}
+function flush(){
+ if(!packets.length||failure)return;
+ const bytes=new Uint8Array(packets.length*702);
+ packets.forEach((b,i)=>bytes.set(b,i*702));packets=[];
+ postJob('batch',bytes);
+ if(backlog>20)failed(Error('Ổ đĩa hoặc máy chủ phản hồi chậm.'));
+}
+function stop(msg,warn=false){
+ if(!recording)return;
+ endMs=Date.now();recording=false;saving=true;
+ flush();if(failure)return;
+ note(msg||'Đang đóng tệp…',warn);
+ postJob('stop',{diagnostics:{errors,gaps,bad,count,missed,reason:msg}});controls();
+}
+const metaNames=['soil_moisture_pct','cone_index_kpa','sinkage_mm','pto_rpm','engine_rpm','slope_deg','soil_bulking_mm','field_note'];
+const geometryNames=['antenna_offset_x_mm','antenna_offset_y_mm','antenna_offset_z_mm','rotor_radius_mm','blade_radius_mm','antenna_height_mm'];
+const readInputs=names=>Object.fromEntries(names.map(n=>[n,$(n).value.trim()===''?null:n==='field_note'?$(n).value:Number($(n).value)]));
+$('record').onclick=async()=>{
+ if(recording)return stop('Đang đóng tệp…');
+ if(!hosted||replay||opening||saving||!reader||performance.now()-arrival>=1000||count)return;
+ if(failure)return note('Tải lại trang sau khi kiểm tra ổ đĩa.',true);
+ dual=$('dual').checked;
+ if(dual&&!validGps())return note('Cần vị trí GNSS mới.',true);
+ run=$('trial').value.trim()||'AC18';opening=true;controls();
+ try{
+  const result=await storeRequest('start',{trial:run,pass:$('pass').value,dual,field:readInputs(metaNames),geometry:readInputs(geometryNames)});
+  session=result.token;startMs=Date.now();endMs=0;epochs=[];missed=false;
+  recording=true;opening=false;errors=gaps=bad=0;
+  if(!reader||performance.now()-arrival>=1000)return stop('Mất kết nối ESP khi mở phiên.',true);
+  note('Đang ghi trực tiếp xuống ổ cứng');controls();
+ }catch(err){failed(err)}
+};
+$('mark').onclick=()=>{
+ if(!recording)return;
+ const depth=$('truth').value;
+ if(depth!==''&&!Number.isFinite(Number(depth)))return;
+ flush();postJob('event',{at:Date.now(),pass:$('pass').value,kind:$('event').value,note:$('memo').value,depth:depth===''?null:Number(depth)});
+ $('memo').value='';$('truth').value='';note('Đã đánh dấu tại '+lastT.toFixed(3)+' s');
+};
+$('clear').onclick=()=>{
+ if(recording||saving||replay||failure)return;
+ dual=false;epochs=[];startMs=endMs=0;missed=false;trail=lastGps?[lastGps]:[];mapDraw();
+ count=errors=gaps=bad=0;historyRows=[];view=[];unfreeze();
+ $('diskStats').textContent='';$('disk').textContent='Phiên trước đã lưu';note('Sẵn sàng cho lượt mới.');controls();draw()
+};
+function diskControls(){
+ $('record').disabled=$('record').disabled||!hosted||opening||saving||failure||!!replay;
+ $('clear').disabled=$('clear').disabled||opening||failure||!!replay;
+ $('mark').disabled=!recording||!count;
+ $('folder').disabled=!!reader||busy&&!!navigator.serial||recording||opening||saving||!!gpsPort||!!replay||!!port;
+ $('parameters').disabled=recording||opening||saving;
+ $('dual').disabled=$('dual').disabled||opening||saving;
+ if(replay){
+  for(const id of ['record','connect','linkGps','refresh','ntrip','dual','freeze','resetStop','angleApply','soilApply','holdPwm','applyDepth','home','haltLift','confirmLift'])$(id).disabled=true;
+ }
+}
+
+
+// Local file playback only. No port, commands or outgoing archive writes.
+let replay=null,playing=false,playAt=0,playWall=0;
+async function lines(file,callback){
+ const reader=file.stream().pipeThrough(new TextDecoderStream()).getReader();
+ let buf='';
+ while(true){
+  const {value,done}=await reader.read();if(done)break;
+  const part=(buf+value).split('\n');buf=part.pop();
+  for(const line of part)callback(line.trimEnd())
+ }
+ if(buf.trim())callback(buf.trimEnd())
+}
+function parseCSV(s){
+ const cells=[];let val='',quoted=false;
+ for(let i=0;i<s.length;i++){
+  const c=s[i];
+  if(c==='"'){if(quoted&&s[i+1]==='"'){val+=c;i++}else quoted=!quoted}
+  else if(c===','&&!quoted){cells.push(val);val=''}else val+=c;
+ }
+ cells.push(val);return cells
+}
+const displayKeys=['run_state','control_state','limit_fwd','limit_rev','u_applied','height_soil_mm','sample_id','stop_reason','adc_ch0_raw','adc_ch1_raw','sensor_status','timestamp_us'];
+const replayKeys=keys.concat(displayKeys);
+async function loadTrial(files){
+ const file=files.find(f=>f.name==='03_ESP32_GNSS_Merged.csv')||files.find(f=>f.name==='01_ESP32_Raw_100Hz.csv');
+ if(files.filter(f=>f.name===file?.name).length>1)throw Error('Hãy chọn một lượt, không chọn thư mục chứa nhiều lượt.');
+ if(!file)throw Error('Chọn đúng thư mục của một phiên V4.4.');
+ let h,idx,rows=[],track=[],events=[],prevId=-1,skipped=0,origin;
+ await lines(file,line=>{
+  if(!line)return;
+  const v=line.includes('"')?parseCSV(line):line.split(',');
+  if(!h){
+   h=v;idx=replayKeys.map(k=>h.indexOf(k));
+   if(idx.includes(-1))throw Error('Không đúng định dạng V4.4.');
+   return
+  }
+  if(v.length!==h.length){skipped++;return}
+  const r=Float64Array.from(idx,k=>v[k]===''?NaN:Number(v[k]));
+  const t=r[49];if(!r.every(Number.isFinite)||rows.length&&t<=rows.at(-1)[49]){skipped++;return}
+  if(!rows.length)origin=t;
+  r[0]=(t-origin)/1e6;rows.push(r);
+  const id=Number(v[h.indexOf('gnss_id')]);
+  if(id&&prevId!==id){
+   prevId=id;
+   const p={at:r[0]};
+   for(const k of fields){const x=v[h.indexOf(k)];p[k]=x?Number(x):null}
+   track.push(p);
+  }
+ });
+ if(!rows.length)throw Error('Không có mẫu hợp lệ.');
+ const log=files.find(f=>f.name==='04_Experiment_Events.csv');
+ if(log)await lines(log,s=>{
+  const p=parseCSV(s);if(p.length===7&&Number.isFinite(+p[4]))events.push({at:(+p[4]-origin)/1e6,label:p[5]+' · '+p[6]})
+ });
+ return {rows,track,events,skipped,length:rows.at(-1)[0]}
+}
+function upper(list,t,fn){
+ let a=0,b=list.length;
+ while(a<b){const m=(a+b)>>1;if(fn(list[m])<=t)a=m+1;else b=m}
+ return a
+}
+function seek(t){
+ if(!replay?.rows)return;
+ const {rows,track,events,length}=replay;
+ playAt=Math.min(length,Math.max(0,t));$('seek').value=playAt;
+ const i=Math.max(1,upper(rows,playAt,r=>r[0])),r=rows[i-1];
+ historyRows=rows.slice(Math.max(0,i-6500),i);
+ const j=upper(track,playAt,p=>p.at);
+ trail=track.slice(Math.max(0,j-12000),j);lastGps=trail.at(-1)||null;
+ const event=events[upper(events,playAt,p=>p.at)-1];
+ $('lastEvent').textContent=event?.label||'—';
+ $('positionTime').textContent=playAt.toFixed(2)+' / '+length.toFixed(2)+' s';
+ $('count').textContent=i.toLocaleString('vi-VN');$('duration').textContent=playAt.toFixed(2)+' s';
+ $('mode').textContent=r[38]?['Auto','Manual','Home','Direct PWM'][r[3]]:'Dừng';
+ $('hz').textContent='Replay';
+ $('liftInfo').textContent='Chỉ phát lại · PWM '+r[42].toFixed(3)+' · '+['V4.4 cũ','Idle','Auto','Home','Top','Halt','Manual','PWM','Lưu đất'][r[39]];
+ $('soilNow').textContent='Đất: '+r[43].toFixed(1)+' mm';
+ $('switches').textContent='GPIO 33: '+r[40]+' · GPIO 32: '+r[41];
+ $('gpsCount').textContent=j;
+ const ok=lastGps&&playAt-lastGps.at<2&&lastGps.lat_deg!=null;
+ $('fix').textContent=ok?quality[lastGps.fix]:'—';
+ $('position').textContent=ok?lastGps.lat_deg.toFixed(8)+', '+lastGps.lon_deg.toFixed(8):'—';
+ $('alt').textContent=ok&&lastGps.altitude_msl_m!=null?lastGps.altitude_msl_m.toFixed(3)+' m':'—';
+ $('sat').textContent=ok?lastGps.satellites+' / '+(lastGps.hdop??'—'):'—';
+ $('gpsMsg').textContent='Dữ liệu đã ghi';
+ $('speedGps').textContent=ok&&lastGps.ground_speed_mps!=null?lastGps.ground_speed_mps.toFixed(2)+' m/s · VAcc '+lastGps.gnss_vacc_mm+' mm':'—';
+ $('sampleDetail').textContent='Mẫu '+r[44]+' · ADC '+r[46]+' / '+r[47]+' · Đất '+r[43]+' mm · Mã dừng '+r[45]+' · Cảm biến '+r[48];
+ draw();mapDraw()
+}
+$('folder').onchange=async e=>{
+ if(port||gpsPort||reader||opening||recording||saving||!e.target.files.length)return;
+ replay={};unfreeze();diskControls();note('Đang đọc tệp trên máy…');
+ try{
+  replay=await loadTrial([...e.target.files]);
+  $('playPanel').hidden=false;$('seek').max=replay.length;
+  $('state').textContent='● Phát lại ngoại tuyến';$('xor').textContent='—';$('bad').textContent=replay.skipped;$('gap').textContent=replay.rows.reduce((n,r,i,a)=>n+Number(i>0&&r[0]-a[i-1][0]>.015),0);$('trial').value=e.target.files[0].webkitRelativePath.split('/')[0];
+  $('diskStats').textContent='';$('disk').textContent='Chỉ đọc · '+replay.rows.length+' mẫu';
+  $('online').checked=false;$('credit').hidden=true;
+  note('Đã khóa lệnh và cổng COM. Dòng bỏ qua: '+replay.skipped);
+  seek(0)
+ }catch(err){replay=null;note(err.message,true);controls();$('folder').value=''}
+};
+$('exitReplay').onclick=()=>location.reload();
+$('seek').oninput=()=>{playWall=performance.now();seek(Number($('seek').value))};
+$('play').onclick=()=>{
+ if(!playing&&playAt>=replay.length)seek(0);
+ playing=!playing;playWall=performance.now();$('play').textContent=playing?'Tạm dừng':'Phát'
+};
+setInterval(()=>{
+ if(!playing)return;
+ const now=performance.now();seek(playAt+(now-playWall)*Number($('speed').value)/1000);playWall=now;
+ if(playAt>=replay.length){playing=false;$('play').textContent='Phát'}
+},75);
+
+function unfreeze(){frozen=false;view=[];$('freeze').textContent='Dừng hình'}
+$('freeze').onclick=()=>{
+ if(frozen)unfreeze();else{view=historyRows.slice();frozen=true;$('freeze').textContent='Vẽ tiếp'}
+ draw()
+};
+$('span').onchange=draw;
+function accept(row,frame){
+ const t=row[0];
+ if(!row.every(Number.isFinite)||t<0||!Number.isInteger(row[3])||row[3]<0||row[3]>3){
+  if(recording||!count)bad++;return
+ }
+ if(previous&&t<=previous[0]){
+  if(recording||!count)bad++;
+  resetLift();
+  if(recording)stop('Thời gian MCU không tăng. Đã dừng ghi để tách lượt.',true);
+  historyRows=[];
+ }
+ if(previous&&t-previous[0]>.015&&(recording?count>0:!count))gaps++;
+ previous=row;arrival=performance.now();rate++;
+ historyRows.push(row);
+ if(historyRows.length>6500)historyRows.splice(0,500);
+ if(recording){
+  if(!count)firstT=t;
+  lastT=t;count++;
+  const packet=new Uint8Array(702);
+  new DataView(packet.buffer).setBigUint64(0,BigInt(Date.now()),true);
+  packet.set(frame,8);packets.push(packet);
+  if(packets.length>=10)flush();
+ }
+}
+// AA64 is also the canonical format on disk. Keep the last verified sample
+// across trial boundaries, but never reuse it on a different COM connection.
+let wireBase=null,wireBytes=0,wireSkipped=0;
+function wireCRC(data){
+ let crc=65535;
+ for(const x of data){
+  crc^=x<<8;
+  for(let n=0;n<8;n++)crc=((crc<<1)^((crc&32768)?0x1021:0))&65535;
+ }
+ return crc;
+}
+function configWord(k){
+ return k===14||(k>=22&&k<=33)||(k>=35&&k<=37)||(k>=64&&k<=66)||(k>=86&&k<=88);
+}
+function expandWire(packet){
+ if(packet[1]===100)return packet.slice();
+ if(!wireBase||!(packet[9]&1)||(packet[25]&240))return null;
+ const frame=wireBase.slice(),out=new DataView(frame.buffer);
+ const src=new DataView(packet.buffer,packet.byteOffset,packet.length);
+ const prev=out.getUint32(164,true),refresh=packet[1]===102;
+ let pos=26;
+ for(let k=0;k<172;k++){
+  if(packet[4+(k>>3)]&(1<<(k&7))){
+   if(pos+4>packet.length-4)return null;
+   out.setUint32(4+k*4,src.getUint32(pos,true),true);pos+=4;
+  }else if(refresh&&!configWord(k))out.setUint32(4+k*4,0,true);
+ }
+ const step=(out.getUint32(164,true)-prev)>>>0;
+ if(pos!==packet.length-4||(!refresh&&step!==1&&step!==2))return null;
+ const crc=src.getUint16(pos,true);
+ if(wireCRC(frame.subarray(4,692))!==crc)return null;
+ out.setUint16(692,crc,true);
+ return frame;
+}
+function acceptFull(data){
+ const i=0,dv=new DataView(data.buffer,data.byteOffset,data.byteLength);
+  const row=new Float64Array(50);
+  for(let j=0;j<38;j++)row[j]=dv.getFloat32(i+4+j*4,true);
+  row.set([dv.getInt32(i+204,true),dv.getInt32(i+212,true),dv.getInt32(i+220,true),dv.getInt32(i+224,true),dv.getFloat32(i+288,true),dv.getFloat32(i+268,true),dv.getInt32(i+164,true),dv.getInt32(i+216,true),dv.getInt32(i+184,true),dv.getInt32(i+188,true),dv.getInt32(i+200,true),Number(dv.getBigUint64(i+156,true))],38);
+  row[0]=row[49]/1e6;
+  accept(row,data);
+}
+function feed(bytes){
+ wireBytes+=bytes.length;
+ const data=new Uint8Array(pending.length+bytes.length);data.set(pending);data.set(bytes,pending.length);
+ const dv=new DataView(data.buffer);let i=0;
+ while(i+1<data.length){
+  if(data[i]===173&&data[i+1]===83){
+   if(i+14>data.length)break;
+   if(crcLift(data.subarray(i,i+14))===dv.getUint16(i+12,true)){
+    statusLift(dv,i);i+=14;continue;
+   }
+   i++;continue;
+  }
+  const kind=data[i+1];
+  if(data[i]!==170||kind<100||kind>103){i++;continue}
+  if(i+4>data.length)break;
+  const len=dv.getUint16(i+2,true),end=i+len+6;
+  if(kind===100?len!==688:len<28||len>688||len%4){i++;continue}
+  if(end>data.length)break;
+  if(wireCRC(data.subarray(kind===100?i+4:i,end-2))!==dv.getUint16(end-2,true)){
+   if(recording||!count)errors++;
+   i++;continue;
+  }
+  const full=expandWire(data.subarray(i,end));i=end;
+  if(!full){wireSkipped++;continue}
+  wireBase=full;acceptFull(full);
+ }
+ pending=data.slice(i);
+}
+$('connect').onclick=async()=>{
+ if(replay||busy||stopping)return;
+ if(reader){
+  stopLift();stopping=true;controls();if(recording)stop('Đã dừng ghi để ngắt COM.');
+  await reader.cancel().catch(console.warn);return;
+ }
+ busy=true;controls();let failure='';
+ try{
+  port=await navigator.serial.requestPort();
+  await port.open({baudRate:921600,bufferSize:16384});
+  wireBase=null;wireBytes=wireSkipped=0;resetLift();reader=port.readable.getReader();pending=new Uint8Array();previous=null;arrival=-Infinity;
+  historyRows=[];unfreeze();rate=0;rateStart=performance.now();
+  if(!count){errors=gaps=bad=0;note('Chỉ ghi khi nhấn Bắt đầu ghi.')}
+  busy=false;controls();
+  while(!stopping){
+   const {done,value}=await reader.read();if(done)break;
+   if(value)feed(value);
+  }
+ }catch(e){failure=e.name==='NotFoundError'?'Đã hủy chọn COM.':'Lỗi COM · '+e.message}
+ finally{
+  busy=true;if(recording)stop('Đã dừng ghi.',true);
+  if(reader)reader.releaseLock();reader=null;
+  if(port)await port.close().catch(console.warn);
+  wireBase=null;$('binaryInfo').textContent='';port=null;resetLift();busy=stopping=false;$('hz').textContent='—';
+  note((failure||'Đã ngắt COM.')+(count?' Xem tệp trong Trials.':''),!!failure);controls();
+ }
+};
+window.addEventListener('pagehide',()=>{
+ if(!replay&&hosted&&ntripOn)fetch('/ntrip',{method:'POST',headers:{'X-Experiment':'1'},body:'{"enable":false}',keepalive:true}).catch(()=>{});
+});
+window.addEventListener('beforeunload',e=>{if(recording||saving||opening){e.preventDefault();e.returnValue=''}});
+window.addEventListener('resize',draw);
+setInterval(()=>{
+ const now=performance.now();
+ if(reader&&now-rateStart>=1000){
+  $('binaryInfo').textContent=(wireBase?'USB RX '+(wireBytes*1000/(now-rateStart)/921.6).toFixed(1)+'% · Bỏ qua từ lúc kết nối '+wireSkipped:'Đợi gói đồng bộ USB…');
+  wireBytes=0;
+  $('hz').textContent=(rate*1000/(now-rateStart)).toFixed(1)+' Hz';rate=0;rateStart=now;
+  if(recording&&now-arrival>2000)stop('Quá 2 giây không có mẫu hợp lệ. Đã dừng ghi.',true);
+ }
+ controls();if(!frozen&&reader)draw();
+},100);
+controls();draw();
+mapDraw();if(hosted){ports();poll();setInterval(poll,200)}
+if(!hosted)note('Mở Run_Experiment.cmd để ghi. Phát lại dùng được ngoại tuyến.',true);
+if(!navigator.serial){busy=true;controls();note('Cần Chrome hoặc Edge trên máy tính có Web Serial.',true)}
+</script></html>
+
