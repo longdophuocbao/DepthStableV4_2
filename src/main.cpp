@@ -46,11 +46,28 @@ void IRAM_ATTR isrMotorSpeed()
 
 // ==================== TÁC VỤ DÀNH CHO CORE 0 (ĐỌC CẢM BIẾN & CHẠY BỘ ĐIỀU KHIỂN) ====================
 #if USB_EXPERIMENT
-// Debugger diagnostics only. Count late completions against the scheduled tick.
+// Core 0 diagnostics. Count late completions against the scheduled tick.
 struct ControlTiming {
     volatile uint32_t cycles, late, maxPeriodErrorUs, maxExecutionUs;
 };
 ControlTiming controlTiming{};
+static uint32_t adcTimeouts=0;
+// Shared absolute budget leaves 2 ms of the nominal period for control.
+// Preserve the library MUX, START, data read and signed conversion sequence.
+static int32_t readChannel(uint8_t channel,int64_t deadline){
+    if(esp_timer_get_time()>=deadline)return 0;
+    ads1220.select_mux_channels(channel);
+    ads1220.Start_Conv();
+    while(digitalRead(ADS1220_DRDY_PIN)){
+        const int64_t left=deadline-esp_timer_get_time();
+        if(left<=0)return 0;
+        if(left>1200)vTaskDelay(1);
+        else delayMicroseconds(10);
+    }
+    if(esp_timer_get_time()>=deadline)return 0;
+    ads1220.Read_Data();
+    return ads1220.DataToInt();
+}
 #endif
 void sensorReadTask(void *pvParameters)
 {
@@ -74,9 +91,17 @@ void sensorReadTask(void *pvParameters)
 #else
         const float time_s = 0;
 #endif
+#if USB_EXPERIMENT
+        const int64_t adcDeadline=sampleUs+8000;
+        int32_t raw_ch0=readChannel(MUX_SE_CH0,adcDeadline);
+        int32_t raw_ch1=readChannel(MUX_SE_CH1,adcDeadline);
+        const bool adcOverrun=esp_timer_get_time()>=adcDeadline;
+        if(adcOverrun)++adcTimeouts;
+#else
         int32_t raw_ch0 = ads1220.Read_SingleShot_SingleEnded_WaitForData(MUX_SE_CH0);
         int32_t raw_ch1 = ads1220.Read_SingleShot_SingleEnded_WaitForData(MUX_SE_CH1);
 
+#endif
 #if USB_EXPERIMENT
         capture.adc_ch0_raw=raw_ch0;
         capture.adc_ch1_raw=raw_ch1;
@@ -94,7 +119,7 @@ void sensorReadTask(void *pvParameters)
         saveFilter(filterTailboard,capture.pre_tail_x1,capture.pre_tail_x2,capture.pre_tail_y1,capture.pre_tail_y2);
         saveFilter(filterAlpha_actual_dot,capture.pre_dot_x1,capture.pre_dot_x2,capture.pre_dot_y1,capture.pre_dot_y2);
         // The ADS library returns zero on conversion timeout.
-        const bool sensorOk = raw_ch0>0 && raw_ch1>0 && raw_ch0<8388607 && raw_ch1<8388607
+        const bool sensorOk = !adcOverrun && raw_ch0>0 && raw_ch1>0 && raw_ch0<8388607 && raw_ch1<8388607
                               && esp_timer_get_time()-sampleUs<10000;
 #endif
         // Giới hạn giá trị ADC [0, 8388607]
@@ -143,6 +168,9 @@ void sensorReadTask(void *pvParameters)
         }
         previousUs = sampleUs;
         if (xTaskGetTickCount() - xLastWakeTime >= xFrequency) ++controlTiming.late;
+        if(controlTiming.cycles%100==0)
+            publishTiming(controlTiming.late,controlTiming.maxPeriodErrorUs,
+                          controlTiming.maxExecutionUs,adcTimeouts);
 #endif
         // Đợi đến chu kỳ tiếp theo
         vTaskDelayUntil(&xLastWakeTime, xFrequency);

@@ -16,11 +16,11 @@ module.exports=function(exe,raw,source,ctx){
   const baud=460800,avg=buf.length/rows.length,bytesPerTick=baud/10/100;
   let queued=0,peak=0;
   packets.forEach((packet,i)=>{
-   queued=Math.max(0,queued-bytesPerTick)+packet.length+(i%5===0?14:0);
+   queued=Math.max(0,queued-bytesPerTick)+packet.length+(i%5===0?14:0)+(i%100===0?32:0);
    peak=Math.max(peak,queued);
   });
   assert(peak<4096,'TX queue overflow at 460800 baud');
-  console.log(label,types,avg.toFixed(2),'B/sample',((avg+2.8)*100/bytesPerTick).toFixed(2)+'%',Math.ceil(peak),'B peak TX');
+  console.log(label,types,avg.toFixed(2),'B/sample',((avg+3.12)*100/bytesPerTick).toFixed(2)+'%',Math.ceil(peak),'B peak TX');
   return packets;
  }
  try{

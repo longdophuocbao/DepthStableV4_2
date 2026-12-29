@@ -1,12 +1,12 @@
 # DepthStable V4.4 — Thu ngoài đồng và phát lại tại nhà
 
-OTA đang tắt. Các trường SSID và mật khẩu OTA trong src/config.h để trống trên GitHub. Nếu bật OTA, hãy cấu hình riêng trên máy và tránh commit thông tin đăng nhập.
-
 **Binary theo nhóm tần số** — Dùng [ExperimentCSV.html](simulate/ExperimentCSV.html) đi kèm firmware mới. Trang cũ chỉ hiểu gói đầy đủ và sẽ bỏ sót mẫu. Trang mới đọc được cả luồng V4.4 cũ và mới. Xem [giao thức và kiểm thử](USB_VI.md).
 
 **Điều khiển duy nhất qua USB** — Dùng đúng firmware và ExperimentCSV.html V4.4 phiên bản lệnh 2. ESP khởi động dừng. Không còn task UART2. USB điều khiển và GNSS dùng hai COM riêng.
 
 **Mở simulate/Run_Experiment.cmd**. Windows chạy Python và mở ExperimentCSV.html trên 127.0.0.1:8766. Cần Chrome hoặc Edge, Python 3.10+ và pyserial. Chỉ mở một tab thu. Phiên bản V4.3 dùng giao thức riêng. Không dùng trang hoặc firmware của hai phiên bản lẫn nhau.
+
+**Theo dõi khi ghi.** Dùng đồng bộ firmware, ExperimentCSV.html và Python mới. Bảng ESP hiển thị cực đại và bộ đếm từ khi khởi động. Cảnh báo đỏ báo ghi chậm, mất dữ liệu hoặc ngừng ghi. Giàn có thể vẫn đang chạy khi ghi lỗi. Kiểm tra [các chỉ số chất lượng](USB_VI.md) sau từng lượt.
 
 ## Thử trước khi ra đồng
 
@@ -22,7 +22,7 @@ OTA đang tắt. Các trường SSID và mật khẩu OTA trong src/config.h đ�
 - Điền mã thí nghiệm, luống, điều kiện ruộng và hình học anten. Tọa độ gá tính theo mốc rotor và hệ trục do người đo mô tả trong ghi chú. Để trống mục chưa đo. Nhấn **Bắt đầu ghi**. Kiểm tra số mẫu máy chủ đã nhận đang tăng. Lưu tự động theo từng lô 10 mẫu, đồng bộ ổ đĩa khoảng mỗi giây, khi đánh dấu và khi đóng phiên. Không cần xuất CSV thủ công.
 - Muốn đổi luống, nhập mã mới rồi nhấn **Đánh dấu**. Các mẫu tiếp theo dùng mã mới. Mốc gắn với mẫu ESP cuối trước thao tác. Có thể nhập độ sâu kiểm chứng độc lập bằng mm, kèm ghi chú và mã điểm khảo sát. Tọa độ tự gắn là vị trí anten gần thời điểm bấm, không mặc định là vị trí mũi dao. Nếu đo sau khi máy đã rời mốc cần ghi mã điểm và đối chiếu khảo sát riêng.
 - Dừng giàn bằng phương tiện thích hợp. Nhấn **Dừng ghi**, chờ báo đã đóng phiên rồi chọn Lượt mới hoặc ngắt COM. Dữ liệu ở Trials/<ngày_giờ_mã_lượt_mã_ngẫu_nhiên>/. Sao lưu nguyên thư mục. Không chia sẻ tệp .ntrip.dpapi.
-- Nếu tab lỗi, Python giữ các lô đã nhận, đóng sau khoảng 8 giây không có dữ liệu ESP. Mẫu chưa chuyển từ trình duyệt hoặc chưa đồng bộ đĩa có thể mất. Nếu CSV bị cắt, sau khi đã ngừng ghi hãy chạy simulate/Recover_Trial.cmd và chọn thư mục nguồn. Công cụ dựng lại sang thư mục bên cạnh từ ESP.frames, giữ nguyên nguồn. Bản phục hồi không thể tạo lại quan trắc chưa ghi. Dùng báo cáo và bản gốc để đối chiếu.
+- Nếu tab lỗi, Python giữ các lô đã nhận, đóng sau khoảng 15 giây không có dữ liệu ESP. Mẫu chưa chuyển từ trình duyệt hoặc chưa đồng bộ đĩa có thể mất. Nếu CSV bị cắt, sau khi đã ngừng ghi hãy chạy simulate/Recover_Trial.cmd và chọn thư mục nguồn. Công cụ dựng lại sang thư mục bên cạnh từ ESP.frames, giữ nguyên nguồn. Bản phục hồi không thể tạo lại quan trắc chưa ghi. Dùng báo cáo và bản gốc để đối chiếu.
 
 ## Tệp và đồng hồ
 

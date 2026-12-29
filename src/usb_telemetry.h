@@ -15,3 +15,5 @@ extern uint8_t observedLimits;
 extern uint32_t currentDrops();
 void startUsbTelemetry();
 void enqueueUsb(const UsbSample &sample);
+
+void publishTiming(uint32_t late,uint32_t jitter,uint32_t execution,uint32_t timeouts);

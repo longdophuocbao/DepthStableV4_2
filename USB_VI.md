@@ -19,11 +19,21 @@ Gói thường kế thừa các từ vắng mặt từ mẫu hợp lệ trước
 
 ESP.frames giữ 8 byte thời gian nhận và 694 byte AA 64 cho mỗi mẫu hợp lệ. CSV ghép giữ 204 cột. Replay web và MATLAB/Simulink dùng dữ liệu đã phục hồi. Chỉ báo USB RX trên trang tính từ số byte nhận trong mỗi khoảng cập nhật, kể cả trạng thái giàn.
 
+## Giám sát chu kỳ và ghi dữ liệu
+
+Core 0 quản lý trạng thái giàn. Core 1 chỉ sao chép trạng thái 14 byte và trao đổi yêu cầu/kết quả ghi chiều cao đất qua vùng nhớ được khóa trong lúc sao chép. Không giữ khóa khi truyền USB hoặc ghi flash. Vòng điều khiển vẫn chạy theo chu kỳ danh định 10 ms. Hai kênh ADS1220 dùng chung thời hạn chờ 8 ms từ đầu chu kỳ. Nếu quá hạn, cờ sensor_status được đặt và cơ chế dừng lỗi cảm biến hiện có được áp dụng khi đang chạy. Đây là giới hạn chờ phần mềm, có thể bị vượt khi CPU bị ngắt hoặc SPI chậm.
+
+Gói AD 54 có 32 byte. Sau hai byte đầu là bảy uint32 little-endian, lần lượt là số chu kỳ trễ so với lịch, sai lệch chu kỳ tối đa (µs), thời gian thực thi tối đa (µs), số chu kỳ quá hạn ADC, mức hàng đợi mẫu cao nhất, số mẫu bỏ ở queue và số lỗi TX. Hai byte cuối là CRC16 của 30 byte đầu. Đây là bộ đếm và cực đại từ lúc khởi động. Cứ 100 chu kỳ sẽ có một bản cập nhật, có thể bỏ qua khi TX bận. Dữ liệu này nằm trong browser.timingStart và browser.timingEnd nếu đã nhận được, không thêm cột CSV.
+
+Trong Quality/acquisition_report.json, abs_period_error_us tính cho các cặp ID liền nhau. usb_drop_delta lấy từ chênh lệch bộ đếm ở đầu và cuối lượt. pvt_missing_estimate dựa trên khoảng iTOW xuất hiện nhiều nhất, có thể sai nếu đổi tốc độ GNSS hoặc mất dữ liệu đều đặn. Kiểm tra thêm tệp gốc nếu dùng cho bài báo.
+
+Web Worker giải mã Binary. Heartbeat, STOP và Web Serial vẫn thuộc trang chính. Khi trình duyệt bị ẩn, mất kết nối hoặc quá thời hạn, cơ chế dừng hiện hành vẫn áp dụng. Trang đệm tối đa 100 lô gửi (10 mẫu/lô, khoảng 10 giây), cảnh báo từ 20 lô. Python đệm riêng 32.768 mục GNSS gồm dữ liệu thô, UBX, bản ghi vị trí và RTCM. gnss_queue_rejected đếm mục bị từ chối khi đầy, không phải số epoch. Khi dừng ghi bình thường, dữ liệu còn trong hàng đợi được xử lý trước khi đóng tệp. Dữ liệu trong RAM vẫn có thể mất khi mất điện. Cảnh báo ghi không thay thế lệnh STOP.
+
 ## Kiểm thử trên máy tính
 
-Biên dịch test/field_encoder.cpp với C++14 thành .pio/encode.exe, chạy `node test/experiment.cjs .pio/encode.exe` rồi `python test/test_field.py`. Chạy Node không có tham số để kiểm tra luồng AA 64 cũ.
+Biên dịch test/field_encoder.cpp với C++14 thành .pio/encode.exe, chạy `node test/experiment.cjs .pio/encode.exe` rồi `python test/test_field.py`. Chạy Node không có tham số để kiểm tra luồng AA 64 cũ. Dùng node test/worker.cjs để thử mã Worker trong luồng riêng và python test/test_buffered.py để thử khi khóa ghi đĩa bị giữ, tràn hàng đợi hoặc thiếu epoch PVT.
 
-Với 1.200 mẫu demo, trung bình 117,70 byte/mẫu. Với bộ thử biến thiên mạnh trong test/wire.cjs, trung bình 291,41 byte/mẫu. Tính thêm 20 gói trạng thái 14 byte mỗi giây, tải lần lượt là 26,15% và 63,85% ở 460800 baud. Mỗi giây có thể truyền 46.080 byte với 8N1. Nếu gửi liên tục 100 gói đầy đủ mỗi giây cùng trạng thái, cần 69.680 byte/s, vượt khả năng đường truyền. Theo dõi USB RX, khoảng trống sample_id và usb_drop_count khi chạy thử ngoài đồng.
+Với 1.200 mẫu demo, trung bình 117,70 byte/mẫu. Với bộ thử biến thiên mạnh trong test/wire.cjs, trung bình 291,41 byte/mẫu. Tính thêm 20 gói trạng thái 14 byte và một gói chẩn đoán 32 byte mỗi giây, tải lần lượt là 26,22% và 63,92% ở 460800 baud. Mỗi giây có thể truyền 46.080 byte với 8N1. Nếu gửi liên tục 100 gói đầy đủ mỗi giây cùng trạng thái, cần 69.712 byte/s, vượt khả năng đường truyền. Theo dõi USB RX, khoảng trống sample_id và usb_drop_count khi chạy thử ngoài đồng.
 
 | Trường | Quy ước |
 |---|---|

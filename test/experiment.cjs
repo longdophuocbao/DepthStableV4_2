@@ -14,7 +14,7 @@ async function fakeFetch(path,opts){
  }
  return {ok:false,status:400};
 }
-const ctx={captured,fetch:fakeFetch,AbortSignal,files,TextDecoderStream,wire:fs.readFileSync(dir+'/ESP.frames'),location:{hostname:''},assert,document:{createElement:el,getElementById:k=>ids.get(k)},devicePixelRatio:1,window:{addEventListener:noop},setInterval:noop,navigator:{serial:{}},Blob,performance,console,confirm:()=>true};
+const ctx={setTimeout,clearTimeout,captured,fetch:fakeFetch,AbortSignal,files,TextDecoderStream,wire:fs.readFileSync(dir+'/ESP.frames'),location:{hostname:''},assert,document:{createElement:el,getElementById:k=>ids.get(k)},devicePixelRatio:1,window:{addEventListener:noop},setInterval:noop,navigator:{serial:{}},Blob,performance,console,confirm:()=>true};
 ctx.grouped=null;
 if(process.argv[2]){
  const encode=require('./wire.cjs');
@@ -32,6 +32,10 @@ function gga(id,t,q){
  updateGps({ntrip:{on:true,state:'mock',bytes:100},port:'test',seq:id,invalid:0,rows:[{gnss_id:id,gnss_rx_ms:t,fix:q,lat_deg:q?22.55:null,lon_deg:q?120.23:null}]});
 }
 reader={};feed(frame(0));controls();
+const info=new Uint8Array(32),view=new DataView(info.buffer);
+info.set([173,84]);view.setUint32(18,5,true);
+view.setUint16(30,0x7f91,true);
+feed(info.slice(0,15));feed(info.slice(15));assert.equal(timing.queuePeak,5);
 assert($('home').disabled);
 const commands=[];
 port={writable:{getWriter:()=>({write:async b=>commands.push(b),releaseLock:()=>{}})}};
@@ -79,7 +83,9 @@ for(let i=1;i<1200;i++){
  feed(packet.slice(0,12));feed(packet.slice(12));
  if(i%5===0)ack(1,i+20);if(i%100===0)await jobs;
 }
-await $('record').onclick();await jobs;assert(!failure);assert.equal(count,1199);assert.equal(captured.length,120);
+// Simulate the asynchronous decoder FIFO marker on stop.
+decoderWorker={postMessage:msg=>{assert.equal(msg.epoch,-1);Promise.resolve().then(()=>closingFrames.finish(false))}};
+await $('record').onclick();decoderWorker=null;await jobs;assert(!failure);assert.equal(count,1199);assert.equal(captured.length,120);
 let sample=1;
 for(const batch of captured)for(let off=0;off<batch.length;off+=702){
  assert(batch.subarray(off+8,off+702).equals(wire.subarray(sample*702+8,(sample+1)*702)));
@@ -88,6 +94,7 @@ for(const batch of captured)for(let off=0;off<batch.length;off+=702){
 assert.equal(sample,1200);
 assert.equal(captured[0][8],170);assert.equal(captured[0][9],100);
 assert.equal(historyRows.length,1200);
+assert.equal(closingFrames,null);assert(!recording);
 const live=historyRows.slice();
 port=reader=null;resetLift();replay=await loadTrial(files);diskControls();
 assert.equal(replay.rows.length,1200);assert.equal(replay.track.length,120);
@@ -96,6 +103,8 @@ for(let i=0;i<1200;i++)for(let j=1;j<50;j++)assert.equal(live[i][j],replay.rows[
 seek(6.25);assert.equal(historyRows.at(-1)[44],625);assert.equal(trail.length,63);
 seek(1);assert.equal(trail.length,11);
 assert($('connect').disabled);assert($('home').disabled);assert(!await sendLift(1));
+failed(Error('disk full'));
+assert(!$('recordAlarm').hidden&&$('recordAlarm').textContent.includes('DỪNG GHI'));
 console.log("PASS: live CRC, telemetry + lift multiplex, 1200 x 49 values, 120 track points, seek, marker, command lockout");
 })()`;
 const diskTest="const hosted=true, fields=";

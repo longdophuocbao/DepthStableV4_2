@@ -1,6 +1,6 @@
 """V4.4 append-only trial recorder. Local trusted UI. No actuator/Serial writes."""
 import csv, datetime, json, math, os, pathlib, re, shutil, struct, threading, time, uuid, binascii
-from collections import Counter
+from collections import Counter, deque
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent / "Trials"
@@ -70,6 +70,12 @@ class Archive:
         self.dual=bool(cfg.get('dual'))
         self.n=self.gaps=self.late=self.invalid=self.nav=self.events=self.gaps_us=0
         self.fix_hist=Counter()
+        self.jitter=Counter()
+        self.pvt_steps=Counter()
+        self.last_tow=None
+        self.peak_input=self.input_lost=0
+        self.first_drop=None
+        self.usb_losses=0
         self.prev=self.last_rx=None
         self.counts=Counter()
         self.passid=safe(cfg.get('pass','1'))
@@ -110,14 +116,25 @@ class Archive:
         finally:
             for h in self.handles.values():h.close()
             self.handles.clear()
+        def quantile(frac):
+            k=math.ceil(sum(self.jitter.values())*frac)
+            for value,num in sorted(self.jitter.items()):
+                k-=num
+                if k<=0:return value
+        # Receiver cadence is inferred. Mixed rates or missing epochs make this an estimate.
+        period=self.pvt_steps.most_common(1)[0][0] if self.pvt_steps else None
+        missing=sum(max(0,round(step/period)-1)*n for step,n in self.pvt_steps.items()) if period else None
         put(self.path/'Quality'/'acquisition_report.json',dict(status=reason,rows=self.n,gnss=self.nav,
+            usb_drop_delta=self.usb_losses,gnss_queue_peak=self.peak_input,gnss_queue_rejected=self.input_lost,
+            abs_period_error_us=dict(p50=quantile(.5),p95=quantile(.95),p99=quantile(.99),maximum=max(self.jitter,default=None)),
+            pvt_period_ms_estimate=period,pvt_missing_estimate=missing,
             sample_ids_missing=self.gaps,intervals_over_15ms=self.gaps_us,deadline_miss=self.late,sensor_flags=self.invalid,
             gnss_messages=dict(self.counts),nav_pvt=self.counts['0107'],rawx=self.counts['0215'],
             sfrbx=self.counts['0213'],fix_histogram=dict(self.fix_hist),ppk_messages_seen=bool(self.counts['0215'] and self.counts['0213']),elapsed_host_s=round(time.monotonic()-self.since,3),end_ms=millis(),browser=diag or {}))
 
     def status(self):
         return dict(active=self.active,trial=self.name,rows=self.n,error=self.error,
-                    dropped=self.gaps,gnss=self.nav,pvt=self.counts['0107'],rawx=self.counts['0215'],
+                    gnssQueuePeak=self.peak_input,gnssRejected=self.input_lost,dropped=self.gaps,gnss=self.nav,pvt=self.counts['0107'],rawx=self.counts['0215'],
                     sfrbx=self.counts['0213'],late=self.late,sensors=self.invalid)
 
     def fail(self):
@@ -135,6 +152,12 @@ class Archive:
                 if kind=='row':
                     self.native.writerow([data.get(k) for k in GNSS])
                     self.nav+=1
+                    if data.get('source')=='PVT' and data.get('gnss_itow_ms') is not None:
+                        tow=int(data['gnss_itow_ms'])
+                        if self.last_tow is not None:
+                            step=(tow-self.last_tow)%604800000
+                            if 0<step<302400000:self.pvt_steps[step]+=1
+                        self.last_tow=tow
                     self.fix_hist[data.get("fix",0)]+=1
                     self.gnss=data.copy(); self.recent.append(self.gnss)
                 elif kind=='ubx':
@@ -155,6 +178,7 @@ class Archive:
                 elapsed=r['timestamp_us']-self.prev['timestamp_us']
                 if delta<=0 or elapsed<=0:
                     self.finish('clock_reset');raise ValueError('nonmonotonic')
+                if delta==1:self.jitter[abs(elapsed-10000)]+=1
                 self.gaps+=delta-1
                 self.gaps_us+=int(elapsed>15000)
             else:
@@ -166,6 +190,8 @@ class Archive:
                         meta.update(ch0_reverse=True,ch1_reverse=False,adc_full_scale=8388607,
                                     ch0_span_deg=345,ch1_span_deg=250)
                     put(self.conf/(name+'.json'),meta)
+            if self.first_drop is None:self.first_drop=r['usb_drop_count']
+            self.usb_losses=(r['usb_drop_count']-self.first_drop)&0xffffffff
             self.handles['ESP.frames'].write(body[p:p+stride])
             row=[self.name,self.passid,self.events,t]+list(r.values())
             self.raw.writerow(row)
@@ -218,15 +244,64 @@ class Archive:
                 self.fail()
                 raise
 
+class BufferedArchive(Archive):
+    """Live GNSS producers never acquire the disk lock. Offline recovery stays synchronous."""
+    def __init__(self,root=ROOT,capacity=32768):
+        super().__init__(root)
+        self.capacity=capacity
+        self.inbox=deque()
+        self.gate=threading.Lock()
+        self.accepting=False
+        self.wake=threading.Event()
+
+    def begin(self,cfg):
+        super().begin(cfg)
+        with self.gate:
+            self.inbox.clear()
+            self.accepting=self.dual
+
+    def input(self,kind,data):
+        with self.gate:
+            if not self.accepting:return
+            if len(self.inbox)>=self.capacity:
+                self.input_lost+=1
+                return
+            self.inbox.append((kind,data))
+            self.peak_input=max(self.peak_input,len(self.inbox))
+        self.wake.set()
+
+    def drain(self):
+        # Called with self.lock held. Swap instead of blocking producers during writes.
+        with self.gate:
+            batch,self.inbox=self.inbox,deque()
+        for kind,data in batch:
+            super().input(kind,data)
+            if not self.active:raise OSError('GNSS storage failed')
+
+    def append(self,body):
+        self.drain()
+        super().append(body)
+
+    def finish(self,reason,diag=None):
+        with self.gate:self.accepting=False
+        self.drain()
+        super().finish(reason,diag)
+
+    def fail(self):
+        with self.gate:self.accepting=False
+        super().fail()
+
     def watch(self):
         while True:
-            time.sleep(.25)
+            self.wake.wait(.25)
+            self.wake.clear()
             with self.lock:
-                if self.active:
-                    try:
-                        if time.monotonic()-self.lease>8:self.finish('browser_timeout')
-                        elif time.monotonic()-self.sync_at>=1:self.sync()
-                    except OSError:self.fail()
+                if not self.active:continue
+                try:
+                    self.drain()
+                    if time.monotonic()-self.lease>15:self.finish('browser_timeout')
+                    elif time.monotonic()-self.sync_at>=1:self.sync()
+                except OSError:self.fail()
 
-archive=Archive()
+archive=BufferedArchive()
 

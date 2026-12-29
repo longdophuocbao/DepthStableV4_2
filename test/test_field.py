@@ -34,8 +34,8 @@ def ubx(i):
     for x in v:a=(a+x)&255;c=(c+a)&255
     return b'\xb5\x62'+v+bytes([a,c])
 
-def demo(root):
-    z.archive=Archive(root)
+def demo(root,recorder=Archive):
+    z.archive=recorder(root)
     with z.ThreadingHTTPServer(('127.0.0.1',0),z.Handler) as server:
         threading.Thread(target=server.serve_forever,daemon=True).start()
         def post(action,v):
