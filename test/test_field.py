@@ -57,6 +57,7 @@ def demo(root):
         assert post('stop',dict(token=token))['rows']==1200
         server.shutdown()
     p=z.archive.path
+    assert json.loads((p/'Configuration'/'experiment_metadata.json').read_text(encoding='utf8'))['baud']==460800
     with open(p/MERGE) as f:r=list(csv.DictReader(f))
     assert len(r[0])==204 and all(len(row)==204 and None not in row and None not in row.values() for row in r)
     assert len(r)==1200 and r[600]['pass_id']=='2' and r[0]['fix']=='4' and float(r[0]['ground_speed_mps'])>1.41

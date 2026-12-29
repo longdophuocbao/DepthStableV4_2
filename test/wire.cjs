@@ -12,8 +12,15 @@ module.exports=function(exe,raw,source,ctx){
    types[type]=(types[type]||0)+1;
   }
   assert.equal(packets.length,rows.length);
-  const avg=buf.length/rows.length;
-  console.log(label,types,avg.toFixed(2),'B/sample',((avg*100+280)/921.6).toFixed(2)+'%');
+  // Ideal 8N1 UART, 100 Hz samples with 20 Hz lift status. No USB stalls.
+  const baud=460800,avg=buf.length/rows.length,bytesPerTick=baud/10/100;
+  let queued=0,peak=0;
+  packets.forEach((packet,i)=>{
+   queued=Math.max(0,queued-bytesPerTick)+packet.length+(i%5===0?14:0);
+   peak=Math.max(peak,queued);
+  });
+  assert(peak<4096,'TX queue overflow at 460800 baud');
+  console.log(label,types,avg.toFixed(2),'B/sample',((avg+2.8)*100/bytesPerTick).toFixed(2)+'%',Math.ceil(peak),'B peak TX');
   return packets;
  }
  try{

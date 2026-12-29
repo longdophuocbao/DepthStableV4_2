@@ -84,11 +84,11 @@ class Archive:
         self.truth=self.csvfile(TRUTH,['event_id','pass_id','host_ms','sample_id','timestamp_us','depth_mm','lat_deg','lon_deg','note'])
         for fn in ['ESP.frames','GNSS/rover.ubx','GNSS/receiver.bin','GNSS/corrections.rtcm3']:
             self.handles[fn]=open(self.path/fn,'xb')
-        put(self.conf/'experiment_metadata.json',dict(version='4.4',trial_id=self.name,start_ms=millis(),baud=921600,
+        put(self.conf/'experiment_metadata.json',dict(version='4.4',trial_id=self.name,start_ms=millis(),baud=460800,
             dual=self.dual,initial_pass=self.initial_pass,field=cfg.get('field',{}),clock='MCU us and host Unix ms; not PPS',synthetic=bool(cfg.get('synthetic'))))
         put(self.conf/'tractor_geometry.json',cfg.get('geometry',{}))
         put(self.conf/'schema.json',SCHEMA)
-        (self.path/'Firmware'/'firmware_version.txt').write_text('DepthStableV4_4 / AA64 / 921600 / source snapshot on laptop, not proof of flashed image')
+        (self.path/'Firmware'/'firmware_version.txt').write_text('DepthStableV4_4 / AA64 / 460800 / source snapshot on laptop, not proof of flashed image')
         for f in (HERE.parent/'src').glob('*'):
             if f.suffix in ['.cpp','.h']:
                 source=f.read_text(encoding='utf8')

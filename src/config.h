@@ -4,7 +4,7 @@
 #ifndef USB_EXPERIMENT
 #define USB_EXPERIMENT 1
 #endif
-#define USB_BAUD 921600
+#define USB_BAUD 460800
 
 #include <Arduino.h>
 #include <Protocentral_ADS1220.h>

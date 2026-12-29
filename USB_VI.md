@@ -1,6 +1,6 @@
 # Giao thức đo V4.4
 
-USB 921600 8N1. Gói đồng bộ đầy đủ 694 byte gồm AA 64, độ dài payload 688 little-endian, 688 byte dữ liệu và CRC16-CCITT (0xffff, polynomial 0x1021) của payload. Khung trạng thái AD 53 độc lập. Dùng [schema.json](simulate/schema.json) để biết thứ tự trường và định dạng struct Python. Gói điều khiển và phản hồi dùng phiên bản 2. Chỉ dùng USB 921600 baud. MonitorControl.html cũ chỉ dùng với giao thức V4.3. Trang thu V4.4 là ExperimentCSV.html.
+USB 460800 8N1. Gói đồng bộ đầy đủ 694 byte gồm AA 64, độ dài payload 688 little-endian, 688 byte dữ liệu và CRC16-CCITT (0xffff, polynomial 0x1021) của payload. Khung trạng thái AD 53 độc lập. Dùng [schema.json](simulate/schema.json) để biết thứ tự trường và định dạng struct Python. Gói điều khiển và phản hồi dùng phiên bản 2. Chỉ dùng USB 460800 baud. MonitorControl.html cũ chỉ dùng với giao thức V4.3. Trang thu V4.4 là ExperimentCSV.html.
 
 ## Truyền 100 Hz
 
@@ -23,7 +23,7 @@ ESP.frames giữ 8 byte thời gian nhận và 694 byte AA 64 cho mỗi mẫu h�
 
 Biên dịch test/field_encoder.cpp với C++14 thành .pio/encode.exe, chạy `node test/experiment.cjs .pio/encode.exe` rồi `python test/test_field.py`. Chạy Node không có tham số để kiểm tra luồng AA 64 cũ.
 
-Với 1.200 mẫu demo, trung bình 117,70 byte/mẫu. Với bộ thử biến thiên mạnh trong test/wire.cjs, trung bình 291,41 byte/mẫu. Tính thêm 20 gói trạng thái 14 byte mỗi giây, tải lần lượt là 13,07% và 31,92% so với 75,61% trước đây. Mức thực tế phụ thuộc dữ liệu. Trường hợp mọi mẫu đều gửi đầy đủ vẫn cần băng thông như trước.
+Với 1.200 mẫu demo, trung bình 117,70 byte/mẫu. Với bộ thử biến thiên mạnh trong test/wire.cjs, trung bình 291,41 byte/mẫu. Tính thêm 20 gói trạng thái 14 byte mỗi giây, tải lần lượt là 26,15% và 63,85% ở 460800 baud. Mỗi giây có thể truyền 46.080 byte với 8N1. Nếu gửi liên tục 100 gói đầy đủ mỗi giây cùng trạng thái, cần 69.680 byte/s, vượt khả năng đường truyền. Theo dõi USB RX, khoảng trống sample_id và usb_drop_count khi chạy thử ngoài đồng.
 
 | Trường | Quy ước |
 |---|---|

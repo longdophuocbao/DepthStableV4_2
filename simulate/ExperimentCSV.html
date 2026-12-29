@@ -5,7 +5,7 @@
 *{box-sizing:border-box}body{margin:0;background:#eff3f7;color:#192d44;font:14px "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}header{background:#10273f;color:white}main,.bar{width:min(1550px,96%);margin:auto}.bar,.row,.actions,.key{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bar{padding:15px 0}.bar strong{font-size:20px;letter-spacing:-.6px}.bar small{color:#a8bfd4}.grow{flex:1}button,input,select{font:inherit;padding:9px 14px;border:1px solid #ced8e1;border-radius:7px;background:white;color:inherit}button{font-weight:600;cursor:pointer}button:hover:enabled{filter:brightness(.94)}button:disabled{opacity:.45;cursor:default}#connect{color:#16344b}#record{background:#ce344c;color:white;border:0;min-width:115px}#export{background:#006e69;color:white;border:0}#state{color:#b6c7da}#state.ok{color:#67e7c5}.actions,.stats,article{background:white;border:1px solid #dce3eb;border-radius:12px}.actions{margin:16px 0 10px;padding:13px 16px}input{width:180px}.stats{display:grid;grid-template-columns:repeat(7,1fr);padding:13px 0}.stats div{padding:0 15px;border-right:1px solid #e6ebf1}.stats div:last-child{border:0}small,label,footer,.key{color:#5a6d80;font-size:13px}.stats b{display:block;font-size:20px;margin-top:3px}.row{margin:14px 0 10px}h1,h2{margin:0;font-size:16px}#plots{display:grid;grid-template-columns:1fr 1fr;gap:12px}article{min-width:0;padding:12px 16px 6px}article .row{margin:0 0 6px}.key{gap:14px;min-height:22px}.key span:before{content:"";display:inline-block;width:16px;margin:0 6px 3px 0;border-top:2px solid var(--c)}.key span.dash:before{border-top-style:dashed}canvas{width:100%;height:clamp(155px,23vh,370px);display:block}footer{padding:12px 0 20px;line-height:1.6}.warn,#note.warn{color:#bc3245}#note{color:#006e69;font-weight:600}.row select{padding:5px 9px}#plots.single{grid-template-columns:1fr}.single canvas{height:52vh}#plots.single article:not(.focus){display:none}article button{border:0;background:#eff4f8;padding:4px 9px;font-size:13px} @media(max-width:900px){#plots{grid-template-columns:1fr}.stats{grid-template-columns:repeat(4,1fr);gap:10px}.stats div{padding:0 8px}.stats b{font-size:16px}.bar small{display:none}}
 .gpsPanel{display:grid;grid-template-columns:1.45fr 1fr;gap:18px;padding:8px 0}@media(max-width:980px){.gpsPanel{grid-template-columns:1fr}}
 </style>
-<header><div class="bar"><svg width="34" height="32" viewBox="0 0 34 32" fill="none" stroke="#55dfbf" stroke-width="2.5" stroke-linejoin="round"><path d="M0 17H7L12 5L18 27L24 11L27 17H34"/></svg><strong>DepthStable</strong><small>V4.4　/　THU DỮ LIỆU THÍ NGHIỆM</small><div class="grow"></div><small>ESP · USB 921600 baud</small><span id="state">● Chưa kết nối</span><button id="connect">Kết nối ESP</button></div></header>
+<header><div class="bar"><svg width="34" height="32" viewBox="0 0 34 32" fill="none" stroke="#55dfbf" stroke-width="2.5" stroke-linejoin="round"><path d="M0 17H7L12 5L18 27L24 11L27 17H34"/></svg><strong>DepthStable</strong><small>V4.4　/　THU DỮ LIỆU THÍ NGHIỆM</small><div class="grow"></div><small>ESP · USB 460800 baud</small><span id="state">● Chưa kết nối</span><button id="connect">Kết nối ESP</button></div></header>
 <main>
 <article style="margin-top:12px">
 <div class="row"><h2>Nhật ký thí nghiệm</h2><small id="disk">Ghi trực tiếp · Trials</small><div class="grow"></div><label>Phát lại thư mục <input id="folder" type="file" webkitdirectory multiple style="width:215px"></label></div>
@@ -634,6 +634,7 @@ function accept(row,frame){
 }
 // AA64 is also the canonical format on disk. Keep the last verified sample
 // across trial boundaries, but never reuse it on a different COM connection.
+const ESP_BAUD=460800;
 let wireBase=null,wireBytes=0,wireSkipped=0;
 function wireCRC(data){
  let crc=65535;
@@ -711,7 +712,7 @@ $('connect').onclick=async()=>{
  busy=true;controls();let failure='';
  try{
   port=await navigator.serial.requestPort();
-  await port.open({baudRate:921600,bufferSize:16384});
+  await port.open({baudRate:ESP_BAUD,bufferSize:16384});
   wireBase=null;wireBytes=wireSkipped=0;resetLift();reader=port.readable.getReader();pending=new Uint8Array();previous=null;arrival=-Infinity;
   historyRows=[];unfreeze();rate=0;rateStart=performance.now();
   if(!count){errors=gaps=bad=0;note('Chỉ ghi khi nhấn Bắt đầu ghi.')}
@@ -737,7 +738,7 @@ window.addEventListener('resize',draw);
 setInterval(()=>{
  const now=performance.now();
  if(reader&&now-rateStart>=1000){
-  $('binaryInfo').textContent=(wireBase?'USB RX '+(wireBytes*1000/(now-rateStart)/921.6).toFixed(1)+'% · Bỏ qua từ lúc kết nối '+wireSkipped:'Đợi gói đồng bộ USB…');
+  $('binaryInfo').textContent=(wireBase?'USB RX '+(wireBytes*1000/(now-rateStart)*10*100/ESP_BAUD).toFixed(1)+'% · Bỏ qua từ lúc kết nối '+wireSkipped:'Đợi gói đồng bộ USB…');
   wireBytes=0;
   $('hz').textContent=(rate*1000/(now-rateStart)).toFixed(1)+' Hz';rate=0;rateStart=now;
   if(recording&&now-arrival>2000)stop('Quá 2 giây không có mẫu hợp lệ. Đã dừng ghi.',true);

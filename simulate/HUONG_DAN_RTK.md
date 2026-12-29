@@ -8,7 +8,7 @@ Bộ thu cần phát GGA và nhận RTCM3 trên đúng cổng. NAV-PVT bổ sung
 
 Cần nạp firmware mới trong DepthStableV4_4 qua PlatformIO. Không mở Serial Monitor cùng lúc. Chỉ sử dụng cùng firmware V4.4. Không điều khiển khi lái xe. Trước lần thử đầu tiên, cố định máy và cô lập truyền động để kiểm tra tín hiệu, chiều, công tắc, mất liên lạc và dừng độc lập. Dừng trên web chỉ là lệnh phần mềm.
 
-1. Kết nối ESP ở 921600 baud. Giàn dừng khi khởi động. Chờ “Sẵn sàng · Đã dừng”. Không cần chuyển quyền. Nếu vẫn chờ phản hồi, kiểm tra đúng phiên bản firmware và trang web.
+1. Kết nối ESP ở 460800 baud. Giàn dừng khi khởi động. Chờ “Sẵn sàng · Đã dừng”. Không cần chuyển quyền. Nếu vẫn chờ phản hồi, kiểm tra đúng phiên bản firmware và trang web.
 2. Độ sâu Auto từ 5 đến 150 mm nguyên. Góc nâng Manual từ 0 đến 35 độ, bước 0,1 độ. Nhấn lệnh và xác nhận trong 6 giây.
 3. Home giữ đúng chiều PWM dương của cơ cấu cũ, dừng tại công tắc trên GPIO 33 hoặc hết 15 giây. Sau khi tới trên, Auto hoặc Manual có thể hạ giàn trở lại.
 4. Thử PWM trực tiếp khi đang dừng. Nhập số nguyên có dấu từ −150 đến 150, khác 0. Giữ nút bằng chuột hoặc cảm ứng. Thả nút, mất tiêu điểm hoặc chạm giới hạn theo hướng chạy sẽ yêu cầu dừng. Không dùng PWM để giữ vị trí.

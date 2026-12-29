@@ -18,7 +18,7 @@ OTA đang tắt. Các trường SSID và mật khẩu OTA trong src/config.h đ�
 ## Thu một lượt
 
 - Chọn COM ZED-F9P và xác nhận có vị trí. Bật NTRIP nếu cần. Chờ Fix phù hợp. Kiểm tra cả PVT, RAWX, SFRBX trong lượt thử. Nếu thiếu các bản tin này, cần cấu hình đầu ra của bộ thu trước thí nghiệm. Không có RAWX/SFRBX thì tệp UBX có thể không đủ cho PPK. Cần cả dữ liệu trạm cơ sở phù hợp.
-- Kết nối ESP32 ở 921600 baud và đợi gần 100 Hz. Giữ chọn Ghi hai nguồn nếu dùng GNSS. Nếu không có GNSS, bỏ dấu chọn. Nếu ZED cần hiệu chỉnh NTRIP phải có GGA. Chọn 2 COM khác nhau. Không mở Serial Monitor cùng lúc.
+- Kết nối ESP32 ở 460800 baud và đợi gần 100 Hz. Giữ chọn Ghi hai nguồn nếu dùng GNSS. Nếu không có GNSS, bỏ dấu chọn. Nếu ZED cần hiệu chỉnh NTRIP phải có GGA. Chọn 2 COM khác nhau. Không mở Serial Monitor cùng lúc.
 - Điền mã thí nghiệm, luống, điều kiện ruộng và hình học anten. Tọa độ gá tính theo mốc rotor và hệ trục do người đo mô tả trong ghi chú. Để trống mục chưa đo. Nhấn **Bắt đầu ghi**. Kiểm tra số mẫu máy chủ đã nhận đang tăng. Lưu tự động theo từng lô 10 mẫu, đồng bộ ổ đĩa khoảng mỗi giây, khi đánh dấu và khi đóng phiên. Không cần xuất CSV thủ công.
 - Muốn đổi luống, nhập mã mới rồi nhấn **Đánh dấu**. Các mẫu tiếp theo dùng mã mới. Mốc gắn với mẫu ESP cuối trước thao tác. Có thể nhập độ sâu kiểm chứng độc lập bằng mm, kèm ghi chú và mã điểm khảo sát. Tọa độ tự gắn là vị trí anten gần thời điểm bấm, không mặc định là vị trí mũi dao. Nếu đo sau khi máy đã rời mốc cần ghi mã điểm và đối chiếu khảo sát riêng.
 - Dừng giàn bằng phương tiện thích hợp. Nhấn **Dừng ghi**, chờ báo đã đóng phiên rồi chọn Lượt mới hoặc ngắt COM. Dữ liệu ở Trials/<ngày_giờ_mã_lượt_mã_ngẫu_nhiên>/. Sao lưu nguyên thư mục. Không chia sẻ tệp .ntrip.dpapi.
