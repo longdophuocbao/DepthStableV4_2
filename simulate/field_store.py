@@ -70,6 +70,8 @@ class Archive:
         self.dual=bool(cfg.get('dual'))
         self.n=self.gaps=self.late=self.invalid=self.nav=self.events=self.gaps_us=0
         self.fix_hist=Counter()
+        self.merged_fixes=Counter()
+        self.fixed_fresh=self.fixed_with_rtcm=0
         self.jitter=Counter()
         self.pvt_steps=Counter()
         self.last_tow=None
@@ -79,6 +81,9 @@ class Archive:
         self.prev=self.last_rx=None
         self.counts=Counter()
         self.passid=safe(cfg.get('pass','1'))
+        self.auto_events=cfg.get('autoEvents') is True
+        self.auto_segments=0
+        if self.auto_events:self.passid='0'
         self.initial_pass=self.passid
         self.gnss=None
         self.since=self.sync_at=time.monotonic()
@@ -91,7 +96,7 @@ class Archive:
         for fn in ['ESP.frames','GNSS/rover.ubx','GNSS/receiver.bin','GNSS/corrections.rtcm3']:
             self.handles[fn]=open(self.path/fn,'xb')
         put(self.conf/'experiment_metadata.json',dict(version='4.4',trial_id=self.name,start_ms=millis(),baud=460800,
-            dual=self.dual,initial_pass=self.initial_pass,field=cfg.get('field',{}),clock='MCU us and host Unix ms; not PPS',synthetic=bool(cfg.get('synthetic'))))
+            dual=self.dual,auto_events=self.auto_events,initial_pass=self.initial_pass,field=cfg.get('field',{}),clock='MCU us and host Unix ms; not PPS',synthetic=bool(cfg.get('synthetic'))))
         put(self.conf/'tractor_geometry.json',cfg.get('geometry',{}))
         put(self.conf/'schema.json',SCHEMA)
         (self.path/'Firmware'/'firmware_version.txt').write_text('DepthStableV4_4 / AA64 / 460800 / source snapshot on laptop, not proof of flashed image')
@@ -125,6 +130,8 @@ class Archive:
         period=self.pvt_steps.most_common(1)[0][0] if self.pvt_steps else None
         missing=sum(max(0,round(step/period)-1)*n for step,n in self.pvt_steps.items()) if period else None
         put(self.path/'Quality'/'acquisition_report.json',dict(status=reason,rows=self.n,gnss=self.nav,
+            fixed_valid_age_le_250ms_rtcm_le_3s=self.fixed_with_rtcm,
+            merged_fix_histogram=dict(self.merged_fixes),fixed_valid_age_le_250ms=self.fixed_fresh,
             usb_drop_delta=self.usb_losses,gnss_queue_peak=self.peak_input,gnss_queue_rejected=self.input_lost,
             abs_period_error_us=dict(p50=quantile(.5),p95=quantile(.95),p99=quantile(.99),maximum=max(self.jitter,default=None)),
             pvt_period_ms_estimate=period,pvt_missing_estimate=missing,
@@ -152,7 +159,7 @@ class Archive:
                 if kind=='row':
                     self.native.writerow([data.get(k) for k in GNSS])
                     self.nav+=1
-                    if data.get('source')=='PVT' and data.get('gnss_itow_ms') is not None:
+                    if data.get('source') in ('PVT','PVT+HP') and data.get('gnss_itow_ms') is not None:
                         tow=int(data['gnss_itow_ms'])
                         if self.last_tow is not None:
                             step=(tow-self.last_tow)%604800000
@@ -165,6 +172,30 @@ class Archive:
                     self.handles['GNSS/rover.ubx'].write(data)
                 else:self.handles[kind].write(data)
             except OSError:self.fail()
+
+    def mark_control(self,r,t):
+        # Observe firmware state, never assume a button click was accepted.
+        state=r['control_state']
+        prior=self.prev
+        entered=not prior or prior['control_state']!=state
+        if state==2 and entered:
+            self.auto_segments+=1
+            self.passid=str(self.auto_segments)
+        elif state!=2:
+            self.passid='0'
+        if not entered and not (state==2 and prior['depth_target']!=r['depth_target']):
+            return
+        label={1:'Sẵn sàng',2:'Auto',3:'Home',4:'Chạm Home',5:'Dừng',
+               6:'Góc nâng',7:'PWM',8:'Lưu chiều cao đất'}.get(state,'Trạng thái '+str(state))
+        if state==2:
+            label='Auto' if entered else 'Đổi độ sâu'
+            note=f"{r['depth_target']:g} mm"
+        elif state==5:
+            note=f"Mã dừng {r['stop_reason']}"
+        else:
+            note=f"ID {r['sample_id']}"
+        self.events+=1
+        self.annotations.writerow([self.events,self.passid,t,r['sample_id'],r['timestamp_us'],label,note])
 
     def append(self,body):
         # Prefix each wire frame with laptop Unix milliseconds, little-endian uint64.
@@ -193,6 +224,7 @@ class Archive:
             if self.first_drop is None:self.first_drop=r['usb_drop_count']
             self.usb_losses=(r['usb_drop_count']-self.first_drop)&0xffffffff
             self.handles['ESP.frames'].write(body[p:p+stride])
+            if self.auto_events:self.mark_control(r,t)
             row=[self.name,self.passid,self.events,t]+list(r.values())
             self.raw.writerow(row)
             # GNSS received after this sample must never be back-filled.
@@ -200,11 +232,20 @@ class Archive:
             if g and g.get('source')=='GGA' and g.get('gnss_valid'):
                 # Keep both native streams. Enrich GGA only with a matching UTC epoch.
                 u=g.get('utc_hhmmss') or ''
-                v=next((x for x in reversed(self.recent) if x.get('source')=='PVT' and x['gnss_rx_ms']<=t and abs(x['gnss_rx_ms']-g['gnss_rx_ms'])<500),None)
+                v=next((x for x in reversed(self.recent) if x.get('source') in ('PVT','PVT+HP') and x['gnss_rx_ms']<=t and abs(x['gnss_rx_ms']-g['gnss_rx_ms'])<500),None)
                 if v and v.get('gnss_valid') and v.get('utc_hhmmss') and u[:6]==v['utc_hhmmss'] and round(float('0'+u[6:])*1000)==v['gnss_itow_ms']%1000:
                     g={**v,**g}
+                    if v['source']=='PVT+HP':
+                        for k in ('lat_deg','lon_deg','altitude_msl_m','ellipsoid_m','geoid_m'):
+                            g[k]=v[k]
             age=t-g['gnss_rx_ms'] if g else None
             if age is not None and age>=2000:g=None
+            if self.dual:
+                self.merged_fixes[str(g['fix']) if g else 'missing']+=1
+                if g and g.get('fix')==4 and g.get('gnss_valid') and 0<=age<=250:
+                    self.fixed_fresh+=1
+                    if g.get('rtcm_age_s') not in (None,'') and 0<=float(g['rtcm_age_s'])<=3:
+                        self.fixed_with_rtcm+=1
             self.merge.writerow(row+[age]+[g.get(k) if g else None for k in GNSS])
             self.n+=1
             self.late+=r['deadline_miss']

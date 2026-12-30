@@ -1,4 +1,4 @@
-"""Local ZED-F9P GGA bridge. Start this script, then use ExperimentCSV.html."""
+"""Local ZED-F9P UBX and GGA bridge. Start this script, then use ExperimentCSV.html."""
 import argparse
 import collections
 import functools
@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 import serial
 from field_store import archive
-from ubx_stream import packets,pvt
+from ubx_stream import packets,Epochs,gga_from_pvt
 from ntrip_rover import Rover
 from serial.tools.list_ports import comports
 
@@ -68,7 +68,8 @@ def parse_gga(line, ms):
 
 
 def devices():
-    return {p.device: p.description for p in comports()}
+    return {p.device: ('u-blox GNSS · '+p.description if (p.vid,p.pid)==(0x1546,0x01a9)
+                       else p.description) for p in comports()}
 
 
 class Receiver:
@@ -83,7 +84,7 @@ class Receiver:
         self.seq = self.invalid = 0
         self.rows = collections.deque(maxlen=12000)
 
-    def change(self, device, baud=38400):
+    def change(self, device, baud=460800):
         with self.jobs:
             if device and (device not in devices() or baud not in (38400, 9600, 115200, 230400, 460800)):
                 raise ValueError
@@ -96,7 +97,7 @@ class Receiver:
             self.port = self.error = ""
             if not device:
                 return
-            stream = serial.Serial(device, baud, timeout=.15, write_timeout=1)
+            stream = serial.Serial(device, baud, timeout=.04, write_timeout=1)
             self.rover = Rover()
             self.halt.clear()
             with self.lock:
@@ -110,11 +111,23 @@ class Receiver:
         rover, done = self.rover, threading.Event()
         threading.Thread(target=rover.run, args=(stream, done), daemon=True).start()
         buf = bytearray()
+        epochs=Epochs()
+        def publish(row,gga=None):
+            if row is None:return
+            if gga is None:gga=gga_from_pvt(row)
+            rover.gga=(time.monotonic(),gga) if gga else None
+            row.update(rtcm_bytes=rover.total,rtcm_age_s=rover.status()["age"])
+            with self.lock:
+                self.seq+=1
+                sample=dict(gnss_id=self.seq,**row)
+                self.rows.append(sample)
+            archive.input("row",sample)
         try:
             with stream:
                 while not self.halt.is_set():
                     block = stream.read(max(1, min(8192, stream.in_waiting)))
                     if not block:
+                        publish(epochs.flush(time.time_ns()//1000000))
                         continue
                     archive.input("GNSS/receiver.bin",block)
                     buf.extend(block)
@@ -122,8 +135,7 @@ class Receiver:
                         ms=time.time_ns()//1000000
                         if line.startswith(b"\xb5\x62"):
                             archive.input("ubx",line)
-                            row=pvt(line,ms)
-                            if not row:continue
+                            for row in epochs.ingest(line,ms):publish(row)
                         else:
                             if not re.match(rb"^\$[A-Z]{2}GGA,", line):continue
                             try:
@@ -132,13 +144,9 @@ class Receiver:
                                 self.invalid+=1
                                 continue
                             row.update(source="GGA",gnss_valid=int(row["lat_deg"] is not None))
-                            rover.gga=(time.monotonic(),line.strip()+b"\r\n") if row["gnss_valid"] else None
-                        row.update(rtcm_bytes=rover.total,rtcm_age_s=rover.status()["age"])
-                        with self.lock:
-                            self.seq+=1
-                            sample=dict(gnss_id=self.seq,**row)
-                            self.rows.append(sample)
-                        archive.input("row",sample)
+                            publish(row,line.strip()+b"\r\n" if row["gnss_valid"] else b'')
+                    publish(epochs.flush(time.time_ns()//1000000))
+                publish(epochs.flush(0,True))
         except (OSError, serial.SerialException):
             self.error = "Mất cổng GNSS. Kiểm tra cáp và kết nối lại."
         finally:

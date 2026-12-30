@@ -62,7 +62,8 @@ class Rover:
         self.state = "Tắt"
 
     def status(self):
-        return dict(on=self.enabled.is_set(), state=self.state, bytes=self.total,
+        gga=self.gga
+        return dict(on=self.enabled.is_set(),ready=bool(gga and time.monotonic()-gga[0]<3),state=self.state,bytes=self.total,
                     age=round(time.monotonic()-self.last, 1) if self.last else None)
 
     def run(self, stream, done):
@@ -102,7 +103,7 @@ class Rover:
 
     def session(self, sock, stream, credentials, done):
         token = base64.b64encode(credentials)
-        sock.sendall(f"GET /{MOUNT} HTTP/1.0\r\nHost: {HOST}:{PORT}\r\nUser-Agent: NTRIP DepthStable/4.3\r\nAuthorization: Basic ".encode()
+        sock.sendall(f"GET /{MOUNT} HTTP/1.0\r\nHost: {HOST}:{PORT}\r\nUser-Agent: NTRIP DepthStable/4.4\r\nAuthorization: Basic ".encode()
                      + token + b"\r\nConnection: close\r\n\r\n")
         buf = bytearray()
         while b"\n" not in buf:
@@ -117,12 +118,13 @@ class Rover:
         sock.settimeout(1)
         sent = 0
         last_data = time.monotonic()
+        received = False
         while self.enabled.is_set() and not done.is_set():
             now = time.monotonic()
             if now-self.lease>30:
                 self.disable()
                 return
-            if now-last_data>15:
+            if now-last_data>(6 if received else 15):
                 raise TimeoutError
             position = self.gga
             if position and now-position[0]<3 and now-sent>=10:
@@ -136,6 +138,7 @@ class Rover:
                 archive.input("GNSS/corrections.rtcm3",frame)
                 self.total += len(frame)
                 self.state = "Đang chuyển RTCM3"
+                received=True
                 last_data = self.last = time.monotonic()
             try:
                 packet = sock.recv(8192)

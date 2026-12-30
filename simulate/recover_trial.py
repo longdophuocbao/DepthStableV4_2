@@ -21,6 +21,7 @@ def recover(folder):
             try:
                 for k in ('gnss_rx_ms','gnss_id','gnss_valid','fix','gnss_itow_ms'):
                     if r.get(k):r[k]=int(r[k])
+                if r.get('rtcm_age_s'):float(r['rtcm_age_s'])
             except ValueError:continue
             if r.get('gnss_rx_ms'):yield r
     gps=iter(positions());p=next(gps,None)
@@ -38,7 +39,11 @@ def recover(folder):
             while p and p['gnss_rx_ms']<=t:
                 store.input('row',p)
                 p=next(gps,None)
-            while marks and store.prev and int(marks[0]['sample_id'])<=store.prev['sample_id']:
+            # New automatic events label the observed sample itself. Legacy
+            # manual markers take effect after the last sample seen at the click.
+            cutoff=struct.unpack_from('<i',msg,8+164)[0] if meta.get('auto_events') else (
+                store.prev['sample_id'] if store.prev else -1)
+            while marks and int(marks[0]['sample_id'])<=cutoff:
                 event=marks.popleft()
                 store.events=int(event['event_id'])
                 store.passid=event['pass_id']

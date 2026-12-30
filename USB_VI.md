@@ -63,7 +63,7 @@ Với 1.200 mẫu demo, trung bình 117,70 byte/mẫu. Với bộ thử biến t
 | sp_amp, sp_freq | Dự phòng, giá trị 0, không có kích thích thử tương ứng |
 | esp_rx_ms, gnss_rx_ms, gnss_age_ms | Unix ms tại laptop và chênh lệch hai thời điểm nhận. Cách ghép dùng giá trị gần nhất trong quá khứ dưới 2 giây, không đồng bộ PPS |
 | gnss_itow_ms, gnss_utc_date, utc_hhmmss | Tuần GNSS tính bằng ms từ đầu tuần, ngày UTC và giờ UTC nếu có. Giữ giờ dạng văn bản |
-| fix, gnss_valid, source | 0 không nghiệm, 1 GNSS, 2 DGPS, 4 Fixed, 5 Float. valid không đảm bảo Fixed. GGA và PVT được ghi theo bản tin riêng |
+| fix, gnss_valid, source | 0 không nghiệm, 1 GNSS, 2 DGPS, 4 Fixed, 5 Float. valid không đảm bảo Fixed. PVT+HP ghép NAV-PVT và HPPOSLLH cùng iTOW. GGA tạo cho caster không nhân đôi số hàng |
 | lat_deg, lon_deg, altitude_msl_m, geoid_m, ellipsoid_m | Độ thập phân và các cao độ anten tính bằng m |
 | gnss_hacc_mm, gnss_vacc_mm, hdop, pdop | Ước tính độ chính xác của receiver và hệ số hình học, không phải sai số kiểm chứng thực địa |
 | vel_n_mps, vel_e_mps, vel_d_mps, ground_speed_mps | Vận tốc Bắc, Đông, hướng xuống, mặt đất, m/s |

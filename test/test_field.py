@@ -63,13 +63,48 @@ def demo(root,recorder=Archive):
     assert len(r)==1200 and r[600]['pass_id']=='2' and r[0]['fix']=='4' and float(r[0]['ground_speed_mps'])>1.41
     assert r[9]['gnss_age_ms']=='90' and int(r[-1]['sample_id'])==1199
     assert (p/'ESP.frames').stat().st_size==1200*702
+    quality=json.loads((p/'Quality/acquisition_report.json').read_text('utf8'))
+    assert quality['fixed_valid_age_le_250ms']==1200
+    assert quality['merged_fix_histogram']=={'4':1200}
     return p
+
+def automatic(root):
+    from recover_trial import recover
+    from field_store import EVENTS
+    a=Archive(root)
+    cfg=dict(trial='AC18_YC100mm',autoEvents=True,field={'requested_depth_mm':100})
+    token=a.request('start',cfg)['token']
+    for i,(state,target) in enumerate([(1,0),(2,100),(2,100),(2,90),(3,90),(4,90),(2,80),(5,80)]):
+        data=bytearray(frame(i))
+        struct.pack_into('<i',data,4+52*4,state)
+        struct.pack_into('<f',data,4+9*4,target)
+        struct.pack_into('<H',data,692,binascii.crc_hqx(data[4:692],65535))
+        a.request('batch',dict(token=token),struct.pack('<Q',1700000000000+10*i)+data)
+    a.request('stop',dict(token=token))
+    def rows(path):
+        with path.open(encoding='utf8') as f:return list(csv.DictReader(f))
+    events=rows(a.path/EVENTS)
+    assert [int(r['sample_id']) for r in events]==[0,1,3,4,5,6,7]
+    assert events[2]['note']=='90 mm'
+    merged=rows(a.path/MERGE)
+    assert [int(r['pass_id']) for r in merged]==[0,1,1,1,0,0,2,0]
+    assert all(len(r)==204 for r in merged)
+    restored=rows(recover(a.path)/MERGE)
+    assert len(restored)==len(merged)
+    for before,after in zip(merged,restored):
+        assert before['trial_id']!=after['trial_id']
+        assert all(before[k]==after[k] for k in before if k!='trial_id')
+    assert a.request('start',cfg)['token']!=token
+    a.request('stop',dict(token=a.token))
+
 
 if __name__=='__main__':
     if '--demo' in sys.argv:
         p=demo(ROOT/'Examples')
         if not (p.parent/'DEMO_SYNTHETIC').exists():p.rename(p.parent/'DEMO_SYNTHETIC')
     else:
-        with tempfile.TemporaryDirectory() as d:demo(pathlib.Path(d))
+        with tempfile.TemporaryDirectory() as d:
+            demo(pathlib.Path(d))
+            automatic(pathlib.Path(d))
     print('PASS: 1200 recorded ESP frames / 120 PVT, HTTP, disk, marker, alignment, ground truth')
 

@@ -44,3 +44,67 @@ def pvt(frame,ms):
                 vel_n_mps=n*.001 if good else None,vel_e_mps=e*.001 if good else None,vel_d_mps=d*.001 if good else None,
                 ground_speed_mps=spd*.001 if good else None,heading_motion_deg=hdg*1e-5 if good else None,
                 speed_accuracy_mps=sa*.001,heading_accuracy_deg=da*1e-5,pdop=pdop*.01)
+
+
+def high_precision(frame):
+    if len(frame)!=44 or frame[2:4]!=b'\x01\x14':return None
+    b=frame[6:-2]
+    if b[0]!=0 or b[3]&1:return None
+    tow,lon,lat,ell,alt,x,y,z,m,ha,va=struct.unpack_from('<I4i4b2I',b,4)
+    if abs(x)>99 or abs(y)>99 or abs(z)>9 or abs(m)>9:return None
+    return tow,dict(lon_deg=(lon*100+x)/1e9,lat_deg=(lat*100+y)/1e9,
+                    ellipsoid_m=(ell*10+z)/1e4,altitude_msl_m=(alt*10+m)/1e4,
+                    geoid_m=((ell-alt)*10+z-m)/1e4,gnss_hacc_mm=ha/10,gnss_vacc_mm=va/10)
+
+
+class Epochs:
+    """At most one PVT pending. Only join HP from the same GPS millisecond."""
+    def __init__(self):
+        self.pending=self.hp=self.dop=None
+
+    def flush(self,ms,force=False):
+        r=self.pending
+        if r is None or (not force and ms-r['gnss_rx_ms']<60):return None
+        self.pending=None
+        if self.dop and (r['gnss_itow_ms']-self.dop[0])%604800000<=1500:
+            r['hdop']=self.dop[1]
+        return r
+
+    def ingest(self,frame,ms):
+        rows=[]
+        if frame[2:4]==b'\x01\x04' and len(frame)==26:
+            self.dop=(struct.unpack_from('<I',frame,6)[0],struct.unpack_from('<H',frame,18)[0]/100)
+        hp=high_precision(frame)
+        if hp:self.hp=(hp,ms)
+        row=pvt(frame,ms)
+        if row:
+            prior=self.flush(ms,True)
+            if prior:rows.append(prior)
+            self.pending=row
+        r=self.pending
+        if r and self.hp and abs(ms-self.hp[1])<100 and self.hp[0][0]==r['gnss_itow_ms']:
+            if r['gnss_valid'] and r['altitude_msl_m'] is not None:
+                r.update(self.hp[0][1],source='PVT+HP')
+            self.hp=None
+            rows.append(self.flush(ms,True))
+        return rows
+
+
+def gga_from_pvt(r):
+    """NTRIP uplink only. Do not duplicate positions in the native CSV."""
+    if not r['gnss_valid'] or not r.get('utc_hhmmss') or r['altitude_msl_m'] is None:return None
+    def coord(value,width):
+        minutes=round(abs(value)*60*10**7)
+        degree,rem=divmod(minutes,60*10**7)
+        return f'{degree:0{width}d}{rem/1e7:010.7f}'
+    lat,lon=r['lat_deg'],r['lon_deg']
+    if abs(lat)>90 or abs(lon)>180:return None
+    utc=r['utc_hhmmss']
+    if '.' not in utc:utc+=f".{r['gnss_itow_ms']%1000:03d}"
+    hdop='' if r.get('hdop') is None else f"{r['hdop']:.2f}"
+    body=(f"GPGGA,{utc},{coord(lat,2)},{'N' if lat>=0 else 'S'},"
+          f"{coord(lon,3)},{'E' if lon>=0 else 'W'},{r['fix']},{r['satellites']:02d},"
+          f"{hdop},{r['altitude_msl_m']:.3f},M,{r['geoid_m']:.3f},M,,").encode()
+    checksum=0
+    for byte in body:checksum^=byte
+    return b'$'+body+f'*{checksum:02X}\r\n'.encode()

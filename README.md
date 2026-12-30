@@ -15,13 +15,16 @@
 3. Nạp đúng firmware qua PlatformIO trong thư mục V4.4. Kiểm tra chiều chuyển động, giới hạn, dừng độc lập, mất liên lạc, lỗi ADC, lệnh USB và thao tác thả nút PWM và reset khi mở COM trong điều kiện thử có kiểm soát trước khi vận hành thực. Không tương tác với laptop trong lúc lái. Dừng ghi không dừng giàn xới. [Xem quyền điều khiển USB](simulate/HUONG_DAN_RTK.md).
 4. Ghi thử ít nhất một lượt đủ dài, ví dụ 10 phút. Mở báo cáo Quality và kiểm tra mất mẫu, lỗi CRC, số lần trễ, tình trạng GNSS. Kiểm tra lại tần số thực, nhiệt độ, độ trễ và hiệu năng ghi khi chạy cùng RTK. Không suy ra hiệu năng trên máy từ bài thử giả lập. Chừa dư dung lượng, nên có vài GB mỗi giờ và tắt ngủ tự động trong phiên.
 
+**Lọc chất lượng RTK.** Xem cột fix trong CSV ghép, cùng gnss_valid, gnss_age_ms và rtcm_age_s. [Cách lọc RTK Fixed và cấu hình ZED-F9P](simulate/HUONG_DAN_RTK.md).
+
 ## Thu một lượt
 
 - Chọn COM ZED-F9P và xác nhận có vị trí. Bật NTRIP nếu cần. Chờ Fix phù hợp. Kiểm tra cả PVT, RAWX, SFRBX trong lượt thử. Nếu thiếu các bản tin này, cần cấu hình đầu ra của bộ thu trước thí nghiệm. Không có RAWX/SFRBX thì tệp UBX có thể không đủ cho PPK. Cần cả dữ liệu trạm cơ sở phù hợp.
-- Kết nối ESP32 ở 460800 baud và đợi gần 100 Hz. Giữ chọn Ghi hai nguồn nếu dùng GNSS. Nếu không có GNSS, bỏ dấu chọn. Nếu ZED cần hiệu chỉnh NTRIP phải có GGA. Chọn 2 COM khác nhau. Không mở Serial Monitor cùng lúc.
-- Điền mã thí nghiệm, luống, điều kiện ruộng và hình học anten. Tọa độ gá tính theo mốc rotor và hệ trục do người đo mô tả trong ghi chú. Để trống mục chưa đo. Nhấn **Bắt đầu ghi**. Kiểm tra số mẫu máy chủ đã nhận đang tăng. Lưu tự động theo từng lô 10 mẫu, đồng bộ ổ đĩa khoảng mỗi giây, khi đánh dấu và khi đóng phiên. Không cần xuất CSV thủ công.
-- Muốn đổi luống, nhập mã mới rồi nhấn **Đánh dấu**. Các mẫu tiếp theo dùng mã mới. Mốc gắn với mẫu ESP cuối trước thao tác. Có thể nhập độ sâu kiểm chứng độc lập bằng mm, kèm ghi chú và mã điểm khảo sát. Tọa độ tự gắn là vị trí anten gần thời điểm bấm, không mặc định là vị trí mũi dao. Nếu đo sau khi máy đã rời mốc cần ghi mã điểm và đối chiếu khảo sát riêng.
-- Dừng giàn bằng phương tiện thích hợp. Nhấn **Dừng ghi**, chờ báo đã đóng phiên rồi chọn Lượt mới hoặc ngắt COM. Dữ liệu ở Trials/<ngày_giờ_mã_lượt_mã_ngẫu_nhiên>/. Sao lưu nguyên thư mục. Không chia sẻ tệp .ntrip.dpapi.
+- Kết nối ESP32 ở 460800 baud và đợi gần 100 Hz. Giữ chọn Ghi hai nguồn nếu dùng GNSS. Nếu không có GNSS, bỏ dấu chọn. Python tạo GGA từ NAV-PVT khi cần. Chọn 2 COM khác nhau. Không mở Serial Monitor cùng lúc.
+- Nhập độ sâu (5–150 mm). Nhấn **Đặt độ sâu · Auto** khi sẵn sàng cho giàn chuyển động. **Bắt đầu ghi** chỉ mở lượt đo. Có thể ghi trước khi nhấn Auto để thu cả quá trình đáp ứng. Dừng ghi không dừng giàn.
+- Tên thư mục trong Trials tự gồm thời gian, AC18, độ sâu nhập lúc mở phiên nếu có (YC, đơn vị mm) và mã riêng. Dùng depth_target và control_state trong CSV để xác định giá trị thực sự được ESP chấp nhận. height_soil_mm là giá trị cấu hình của mô hình, không phải phép đo độ nở đất độc lập.
+- Trang tự đánh dấu theo trạng thái trên mẫu ESP. pass_id tăng khi chuyển vào Auto, bằng 0 ngoài Auto. Đổi độ sâu khi vẫn ở Auto có mốc riêng. Một đoạn Auto không nhất thiết là một luống thực tế. Dùng tọa độ GNSS để phân đoạn theo vị trí khi phân tích.
+- Nhấn **Dừng ghi**, chờ đóng tệp. Nhấn **Ghi lượt mới** để ghi sang thư mục khác. Không cần nhập lại thông tin ruộng hay mã lượt. Sao lưu nguyên thư mục, không chia sẻ tệp .ntrip.dpapi.
 - Nếu tab lỗi, Python giữ các lô đã nhận, đóng sau khoảng 15 giây không có dữ liệu ESP. Mẫu chưa chuyển từ trình duyệt hoặc chưa đồng bộ đĩa có thể mất. Nếu CSV bị cắt, sau khi đã ngừng ghi hãy chạy simulate/Recover_Trial.cmd và chọn thư mục nguồn. Công cụ dựng lại sang thư mục bên cạnh từ ESP.frames, giữ nguyên nguồn. Bản phục hồi không thể tạo lại quan trắc chưa ghi. Dùng báo cáo và bản gốc để đối chiếu.
 
 ## Tệp và đồng hồ
@@ -29,9 +32,9 @@
 | Tệp | Nội dung |
 |---|---|
 | 01_ESP32_Raw_100Hz.csv | 171 trường thiết bị và trial_id, pass_id, event_id, esp_rx_ms |
-| 02_GNSS_Native.csv | Từng bản tin GGA hoặc NAV-PVT riêng biệt. Hai bản tin có thể là cùng thời điểm GNSS, xem source |
+| 02_GNSS_Native.csv | Các vị trí GNSS, source là GGA, PVT hoặc PVT+HP theo iTOW |
 | 03_ESP32_GNSS_Merged.csv | Mỗi mẫu ESP gắn bản tin nhận trước đó dưới 2 s, kèm gnss_age_ms. Không nội suy |
-| 04_Experiment_Events.csv | Mốc, thời điểm laptop, mẫu ESP, mã luống và ghi chú |
+| 04_Experiment_Events.csv | Mốc tự động theo trạng thái giàn, mẫu ESP và số đoạn Auto |
 | 05_Ground_Truth.csv | Các điểm do người dùng nhập. Trống nếu không đo |
 | GNSS/receiver.bin, rover.ubx, corrections.rtcm3 | Luồng đầu vào hỗn hợp, các khung UBX hợp lệ, RTCM đã chuyển tới COM |
 | ESP.frames | Mỗi bản ghi có 8 byte Unix ms và khung 694 byte |
