@@ -47,7 +47,7 @@
 <div class="setting"><label for="angleDeg">Góc nâng (°)</label>
 <input id="angleDeg" type="number" inputmode="decimal" step="0.1" min="0" max="35" placeholder="0–35">
 <button id="angleApply" disabled>Đặt góc · Manual</button></div>
-<div class="pwmPair"><button id="pwmDown" disabled>↓ Hạ · −150</button><button id="pwmUp" disabled>↑ Nâng · +150</button></div>
+<div class="pwmPair"><button id="pwmDown" disabled>↓ Hạ · −100</button><button id="pwmUp" disabled>↑ Nâng · +100</button></div>
 </div>
 <small>PWM · Giữ để chạy, thả để dừng. Chỉ sửa độ nở đất khi giàn đã dừng.</small>
 <div class="row"><strong id="liftMsg" role="alert"></strong></div>
@@ -308,6 +308,7 @@ $('online').onchange=()=>{$('credit').hidden=!$('online').checked;mapDraw()};
 window.addEventListener('resize',mapDraw);
 
 // Lift commands are sent only on the ESP Web Serial port after a valid status frame.
+const RELEASE_PWM=10;
 let heldPWM=0,holdId=null,queuedStop=false,lift=null, activeKey=null, pendingOp=null, txError='', writing=false;
 const moving=()=>lift&&[2,3,6,7].includes(lift.state);
 const liveLift=()=>reader&&!stopping&&lift&&performance.now()-lift.at<300&&performance.now()-arrival<300;
@@ -321,17 +322,23 @@ function commandBytes(op,key,mm){
  b.set([173,67,op]);v.setUint32(4,key,true);v.setInt16(8,mm,true);b[11]=2;
  v.setUint16(12,crcLift(b),true);return b;
 }
-async function sendLift(op,mm=0){
+async function sendLift(op,mm=0,key=lift?.key){
  if(replay||!lift||!port?.writable||(op!==4&&(!liveLift()||writing)))return false;
  let writer;
  try{
   if(writing&&op===4){queuedStop=true;return false}
   writer=port.writable.getWriter();writing=true;
-  await writer.write(commandBytes(op,lift.key,mm));return true;
+  await writer.write(commandBytes(op,key,mm));return true;
  }catch{
   activeKey=null;pendingOp=null;txError='Lỗi gửi USB. Kiểm tra dừng tại máy.';
   return false;
- }finally{if(writer){writer.releaseLock();writing=false;if(queuedStop){queuedStop=false;void sendLift(4)}}}
+ }finally{
+  if(writer){
+   writer.releaseLock();writing=false;
+   if(queuedStop){queuedStop=false;void sendLift(4)}
+   else if(pendingOp?.queued)void sendRelease(pendingOp);
+  }
+ }
 }
 function resetLift(){
  heldPWM=0;holdId=null;queuedStop=false;lift=null;pendingOp=null;activeKey=null;txError='';liftUI();
@@ -345,6 +352,8 @@ function statusLift(v,i,at=performance.now()){
  const state=v.getUint8(i+2),flags=v.getUint8(i+3),key=v.getUint32(i+4,true);
  if(state<1||state>8||flags>3||v.getUint8(i+11)!==2)return;
  lift={state,flags,key,mm:v.getInt16(i+8,true),reason:v.getUint8(i+10),at};
+ // A quick tap can end before the SET_PWM status arrives.
+ if(pendingOp?.op===RELEASE_PWM&&key===pendingOp.before)return;
  if(pendingOp&&pendingOp.key!==key){
   const matches=(pendingOp.op===3&&state===3)||
     (({2:2,7:6,8:7})[pendingOp.op]===state&&lift.mm===pendingOp.mm);
@@ -379,8 +388,8 @@ function liftUI(){
  $('angleApply').disabled=!ready;
  $('home').disabled=!ready||!!(flags&1);
  $('soilApply').disabled=!idle||matches;
- $('pwmDown').disabled=holdId!==null?heldPWM!==-150:!idle||!!(flags&2);
- $('pwmUp').disabled=holdId!==null?heldPWM!==150:!idle||!!(flags&1);
+ $('pwmDown').disabled=holdId!==null?heldPWM!==-100:!idle||!!(flags&2);
+ $('pwmUp').disabled=holdId!==null?heldPWM!==100:!idle||!!(flags&1);
  $('haltLift').disabled=!reader||!lift;
  $('liftInfo').textContent=!live?(reader?'Chờ phản hồi điều khiển · Kiểm tra firmware USB V4.4':'Chưa kết nối ESP'):
   ['', 'Sẵn sàng · Đã dừng','Auto · '+lift.mm+' mm','Đang nâng về Home','Đã chạm Home · Dừng','Đã dừng','Manual · '+(lift.mm/10).toFixed(1)+'°','PWM · '+lift.mm,'Đang lưu độ nở đất'][state]+
@@ -408,10 +417,27 @@ function setTenth(id,op,max,button){
 }
 $('angleApply').onclick=()=>setTenth('angleDeg',7,35,'angleApply');
 $('soilApply').onclick=()=>setTenth('soilMm',9,50,'soilApply');
-function releaseHold(e){
- if(holdId!==null&&(!e||e.pointerId===undefined||e.pointerId===holdId))stopLift();
+async function sendRelease(req){
+ req.queued=false;
+ if(!await sendLift(RELEASE_PWM,0,req.key)&&pendingOp===req)stopLift();
 }
-for(const [id,pwm] of [['pwmDown',-150],['pwmUp',150]]){
+function releaseHold(e){
+ if(holdId===null||e.pointerId!==holdId)return;
+ if(!liveLift()||document.hidden)return stopLift();
+ heldPWM=0;holdId=null;
+ const before=pendingOp?.op===8?pendingOp.key:undefined;
+ // SET_PWM increments the session exactly once. Queue behind any in-flight write.
+ const key=before===undefined?activeKey:(before+1)>>>0;
+ activeKey=null;
+ if(key===null){liftUI();return}
+ pendingOp={op:RELEASE_PWM,key,before,at:performance.now(),queued:writing};
+ if(!writing)void sendRelease(pendingOp);
+ liftUI();
+}
+function cancelHold(e){
+ if(holdId!==null&&(!e||e.pointerId===holdId))stopLift();
+}
+for(const [id,pwm] of [['pwmDown',-100],['pwmUp',100]]){
  const button=$(id);
  button.onpointerdown=async e=>{
   if(e.button!==0||!e.isPrimary||holdId!==null||replay||document.hidden||!liveLift()||pendingOp||writing||![1,4].includes(lift.state))return;
@@ -422,10 +448,11 @@ for(const [id,pwm] of [['pwmDown',-150],['pwmUp',150]]){
   pendingOp={op:8,key:lift.key,mm:pwm,at:performance.now()};liftUI();
   if(!await sendLift(8,pwm))stopLift();
  };
- button.onpointerup=button.onpointercancel=button.onlostpointercapture=releaseHold;
+ button.onpointerup=releaseHold;
+ button.onpointercancel=button.onlostpointercapture=cancelHold;
  button.oncontextmenu=e=>e.preventDefault();
 }
-window.addEventListener('blur',()=>releaseHold());
+window.addEventListener('blur',()=>cancelHold());
 $('applyDepth').onclick=()=>{
  const mm=Number($('depthMm').value);
  if(!Number.isInteger(mm)||mm<5||mm>150){txError='Nhập số nguyên từ 5 đến 150 mm.';liftUI();return}

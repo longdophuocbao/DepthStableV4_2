@@ -82,7 +82,7 @@ assert(!$('pwmValue'));
 const down=$('pwmDown'),up=$('pwmUp');
 down.setPointerCapture=up.setPointerCapture=()=>{};
 const pointer={button:0,isPrimary:true,pointerId:7,preventDefault(){}};
-for(const [button,other,value,limit,release] of [[down,up,-150,2,'onpointerup'],[up,down,150,1,'onpointercancel'],[up,down,150,1,'onlostpointercapture']]){
+for(const [button,other,value,limit,release] of [[up,down,100,1,'onpointerup'],[down,up,-100,2,'onpointerup'],[up,down,100,1,'onpointercancel'],[up,down,100,1,'onlostpointercapture']]){
  const before=commands.length;
  ack(1,24,limit);assert(button.disabled&&!other.disabled);
  await button.onpointerdown(pointer);assert.equal(commands.length,before);
@@ -92,8 +92,25 @@ for(const [button,other,value,limit,release] of [[down,up,-150,2,'onpointerup'],
  ack(7,25,0,value);assert.equal(activeKey,25);assert(other.disabled&&!button.disabled);
  await other.onpointerdown({...pointer,pointerId:8});
  other.onpointerup({pointerId:8});assert.equal(commands.length,before+1);
- button[release](pointer);await Promise.resolve();assert.equal(commands.at(-1)[2],4);
- assert.equal(activeKey,null);ack(5,26);
+ button[release](pointer);await Promise.resolve();const normal=release==='onpointerup';
+ assert.equal(commands.at(-1)[2],normal?10:4);
+ assert.equal(activeKey,null);ack(normal?1:5,26);
+ assert.equal(up.disabled,!normal);assert.equal(down.disabled,!normal);
+}
+for(const emergency of [false,true]){
+ ack(1,30);
+ const pressing=up.onpointerdown(pointer);
+ up.onpointerup(pointer);up.onlostpointercapture(pointer);
+ if(emergency)$('haltLift').onclick();
+ await pressing;await Promise.resolve();
+ const cmd=commands.at(-1);
+ assert.equal(cmd[2],emergency?4:10);
+ if(!emergency){
+  assert.equal(new DataView(cmd.buffer).getUint32(4,true),31);
+  ack(1,30);assert(pendingOp);
+  ack(7,31,0,100);assert.equal(activeKey,null);assert(pendingOp);
+  ack(1,32);assert(!pendingOp&&!up.disabled&&!down.disabled);
+ }else ack(5,32);
 }
 console.log("PASS: USB only, Auto, Home, manual, soil setting, signed PWM hold/release, stop, bad CRC");
 let badFrame=frame(1);badFrame[32]^=3;feed(badFrame);assert.equal(errors,1);

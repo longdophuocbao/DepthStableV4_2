@@ -11,7 +11,7 @@
 namespace Lift {
 constexpr unsigned SIZE = 14;
 enum State : uint8_t { IDLE=1, AUTO_DEPTH, HOME, AT_TOP, HALTED, MANUAL_ANGLE, DIRECT_PWM, SAVING };
-enum Op : uint8_t { PING, RESET_STOP, SET_MM, RAISE, STOP, RESERVED, KEEP, SET_ANGLE, SET_PWM, SET_SOIL };
+enum Op : uint8_t { PING, RESET_STOP, SET_MM, RAISE, STOP, RESERVED, KEEP, SET_ANGLE, SET_PWM, SET_SOIL, RELEASE_PWM=10 };
 enum Reason : uint8_t { OK, USER, LINK, TIMEOUT, STORE_ERROR, SWITCHES, SENSOR };
 inline LIFT_EVAL uint16_t crc(const uint8_t* b) {
     uint16_t c=0xffff;
@@ -49,6 +49,9 @@ struct Machine {
         if(key!=session || writePending)return;
         if(op==KEEP && moving()){beat=now;return;}
         if(pins==3 || !sensorOk)return;
+        if(op==RELEASE_PWM && state==DIRECT_PWM && arg==0){
+            target=0;enter(IDLE,now);return;
+        }
         if(op==RESET_STOP && state==HALTED){enter(IDLE,now);return;}
         if(state==HALTED || state==SAVING || state==HOME || state==DIRECT_PWM)return;
         if(op==SET_SOIL && !moving() && arg>=0 && arg<=500){
@@ -59,7 +62,7 @@ struct Machine {
             enter((pins&1)?AT_TOP:HOME,now);
         }else if(op==SET_ANGLE && arg>=0 && arg<=350){
             target=arg;enter(MANUAL_ANGLE,now);
-        }else if(op==SET_PWM && !moving() && arg!=0 && arg>=-150 && arg<=150){
+        }else if(op==SET_PWM && !moving() && arg!=0 && arg>=-100 && arg<=100){
             if((arg>0 && (pins&1)) || (arg<0 && (pins&2)))return;
             target=arg;enter(DIRECT_PWM,now);
         }

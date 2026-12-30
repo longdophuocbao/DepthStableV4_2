@@ -7,7 +7,7 @@ constexpr bool testLift(){
     m.command(SET_MM,42,80,100,0,true);
     if(m.state!=IDLE||m.session!=0)return false;
     m.command(SET_ANGLE,0,351,120,0,true);
-    m.command(SET_PWM,0,-151,130,0,true);
+    m.command(SET_PWM,0,-101,130,0,true);
     m.command(SET_PWM,0,100,140,1,true);
     m.command(SET_SOIL,0,501,150,0,true);
     if(m.moving()||m.writePending)return false;
@@ -17,8 +17,8 @@ constexpr bool testLift(){
     if(m.state!=MANUAL_ANGLE||m.writePending)return false;
     m.command(STOP,0,0,190,0,true);
     m.command(RESET_STOP,m.session,0,200,0,true);
-    m.command(SET_PWM,m.session,-150,210,0,true);
-    if(m.state!=DIRECT_PWM||m.target!=-150)return false;
+    m.command(SET_PWM,m.session,-100,210,0,true);
+    if(m.state!=DIRECT_PWM||m.target!=-100)return false;
     m.check(220,2,true);
     if(m.moving())return false;
     m.command(RESET_STOP,m.session,0,230,0,true);
@@ -71,3 +71,27 @@ constexpr bool testLift(){
     return m.state==HALTED;
 }
 static_assert(testLift(),"USB lift interlocks");
+
+constexpr bool testRelease(){
+    Machine m{};
+    m.command(SET_PWM,0,101,0,0,true);
+    if(m.moving())return false;
+    for(int i=0;i<4;i++){
+        m.command(SET_PWM,m.session,i%2?-100:100,10*i,0,true);
+        m.command(RELEASE_PWM,m.session-1,0,10*i+1,0,true);
+        if(m.state!=DIRECT_PWM)return false;
+        m.command(RELEASE_PWM,m.session,0,10*i+2,0,true);
+        if(m.state!=IDLE||m.target!=0||m.reason!=OK)return false;
+    }
+    for(int i=0;i<5;i++){
+        m.command(SET_PWM,m.session,100,1000*i+100,0,true);
+        if(i==0)m.command(STOP,0,0,101,0,true);
+        m.command(RELEASE_PWM,m.session,0,1000*i+(i==1?600:102),i==2?3:i==3?1:0,i!=4);
+        if(m.state!=HALTED||m.reason!=(i==1?LINK:i==2?SWITCHES:i==4?SENSOR:USER))return false;
+        m.command(RESET_STOP,m.session,0,1000*i+700,0,true);
+    }
+    m.command(SET_MM,m.session,150,6000,0,true);
+    m.command(RELEASE_PWM,m.session,0,6001,0,true);
+    return m.state==AUTO_DEPTH&&m.target==150;
+}
+static_assert(testRelease(),"Release only current direct PWM without clearing faults");
